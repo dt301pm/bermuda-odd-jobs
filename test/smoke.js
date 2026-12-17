@@ -39,6 +39,8 @@ const { createServer } = require('../server');
   assert.strictEqual(r.status, 400, 'must choose someone before reviewing');
   r = await call('cust', 'POST', `/jobs/${jobId}/hire`, { workerId: 'u5' });
   assert.strictEqual(r.data.job.status, 'filled');
+  r = await call('cust', 'POST', `/jobs/${jobId}/hire`, { workerId: 'u5' });
+  assert.strictEqual(r.status, 400, 'cannot re-hire on a filled job');
   r = await call('cust', 'POST', `/jobs/${jobId}/review`, { rating: 4, text: 'Lovely' });
   assert.strictEqual(r.status, 201);
   r = await call('cust', 'GET', '/users/u5');

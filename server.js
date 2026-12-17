@@ -220,6 +220,7 @@ async function api(req, res, url) {
     const job = db.jobs.find((j) => j.id === parts[1]);
     if (!job) return fail(res, 404, 'Job not found');
     if (!me || me.id !== job.customerId) return fail(res, 403, 'Only the person who posted this job can do that');
+    if (job.status !== 'open') return fail(res, 400, 'This job is no longer open');
     if (!db.applications.some((a) => a.jobId === job.id && a.workerId === body.workerId)) return fail(res, 400, 'That person has not applied');
     job.hiredWorkerId = body.workerId; job.status = 'filled'; saveDb();
     return send(res, 200, { job: jobView(job) });

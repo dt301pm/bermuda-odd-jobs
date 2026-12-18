@@ -303,8 +303,27 @@ function serveStatic(req, res, url) {
   });
 }
 
+// Only people on this computer or the same home Wi-Fi may use the app.
+// Anyone else (the wider internet) is turned away.
+function isLocalAddress(addr) {
+  const a = String(addr || '').replace(/^::ffff:/, '');
+  if (a === '::1' || a.startsWith('127.')) return true;
+  if (a.startsWith('10.') || a.startsWith('192.168.') || a.startsWith('169.254.')) return true;
+  const m = a.match(/^172\.(\d+)\./); if (m && +m[1] >= 16 && +m[1] <= 31) return true;
+  return /^(f[cd]|fe80:)/i.test(a);
+}
+function wifiAddresses() {
+  return Object.values(require('os').networkInterfaces()).flat()
+    .filter((n) => n && n.family === 'IPv4' && !n.internal && n.address.startsWith('192.168.'))
+    .map((n) => n.address);
+}
+
 function createServer() {
   return http.createServer(async (req, res) => {
+    if (!isLocalAddress(req.socket.remoteAddress)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain' });
+      return res.end('This app only works on your home network.');
+    }
     const url = new URL(req.url, 'http://localhost');
     try {
       if (url.pathname.startsWith('/api/')) return await api(req, res, url);
@@ -320,10 +339,12 @@ function createServer() {
 
 loadDb();
 if (require.main === module) {
-  createServer().listen(PORT, '127.0.0.1', () => {
+  // 0.0.0.0 lets phones on the same Wi-Fi connect; isLocalAddress() keeps everyone else out.
+  createServer().listen(PORT, '0.0.0.0', () => {
     console.log('');
     console.log('  Island Odd Jobs demo is running.');
     console.log(`  Open this in your web browser:  http://localhost:${PORT}`);
+    for (const ip of wifiAddresses()) console.log(`  On your phone (same Wi-Fi):     http://${ip}:${PORT}`);
     console.log('  To stop it, close this window (or press Ctrl + C).');
     console.log('');
   });

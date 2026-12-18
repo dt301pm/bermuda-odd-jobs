@@ -264,3 +264,8 @@ label.check.legal { background: var(--lagoon); border-radius: 12px; padding: .75
 .danger-zone { margin-top: 2rem; padding: 1rem; border-radius: var(--radius); border: 1.5px solid #f3c6c0; background: #fff6f5; }
 .danger-zone h2 { color: #9b2c20; }
 .btn.danger { background: #c0392b; }
+
+/* Keep the app frame fixed: nothing inside the screen may stretch it, so the tab bar stays at the bottom */
+.screen { position: relative; }
+.segmented label, .chip { position: relative; }
+.phone { overflow: clip; }

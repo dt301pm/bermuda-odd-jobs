@@ -125,6 +125,7 @@ function signupProblem(body, role) {
   if (!EMAIL_RE.test(str(body.email, 120))) return 'Please enter a valid email address';
   if (body.ageGroup !== 'adult' && body.ageGroup !== 'under18') return 'Please tell us if you are over or under 18';
   if (body.ageGroup === 'under18') {
+    if (role !== 'worker') return 'Under-18s can only sign up to offer their services';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(body.dob || '')) return 'Please enter your date of birth';
     if (!str(body.guardianName)) return 'Please give your parent or guardian’s name';
     if (!EMAIL_RE.test(str(body.guardianEmail, 120))) return 'Please give your parent or guardian’s email address';

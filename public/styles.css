@@ -273,3 +273,4 @@ label.check.legal { background: var(--lagoon); border-radius: 12px; padding: .75
 /* Under-18 notice that a parent or guardian gets copies of messages */
 .guardian-note { background: #fff; border: 1.5px solid #f2c36b; border-left-width: 5px; border-radius: 10px; padding: .7rem .8rem; font-size: .9rem; line-height: 1.4; }
 .guardian-note strong { display: block; margin-bottom: .25rem; color: #7a4f00; }
+.segmented.single { grid-template-columns: 1fr; }

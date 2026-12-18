@@ -665,7 +665,7 @@
         <label>I want to...</label>
         <div class="segmented" role="radiogroup">
           <label><input type="radio" name="role" value="worker"${role === 'worker' ? ' checked' : ''}><span>Offer my services</span></label>
-          <label><input type="radio" name="role" value="customer"${role === 'customer' ? ' checked' : ''}><span>Get help</span></label>
+          <label id="get-help"><input type="radio" name="role" value="customer"${role === 'customer' ? ' checked' : ''}><span>Get help</span></label>
         </div>
         <div id="legal-block"${role === 'worker' ? '' : ' hidden'}>${legalField({})}</div>
         <label for="name">Your name</label><input id="name" maxlength="80" autocomplete="name">
@@ -694,6 +694,14 @@
     app.querySelectorAll('[data-social]').forEach((b) => b.onclick = () => {
       document.getElementById('social-note').innerHTML = `<div class="notice">Signing up with ${b.dataset.social} isn’t switched on yet in this demo. For now, please fill in the form below.</div>`;
     });
+    // Under-18s can only offer their services, so "Get help" goes away for them
+    document.querySelectorAll('input[name="ageGroup"]').forEach((a) => a.addEventListener('change', () => {
+      const young = under18();
+      document.getElementById('get-help').hidden = young;
+      document.getElementById('get-help').parentElement.classList.toggle('single', young);
+      const w = document.querySelector('input[name="role"][value="worker"]');
+      if (young && !w.checked) { w.checked = true; w.dispatchEvent(new Event('change')); }
+    }));
     // Switching between "offer my services" and "get help" shows the right questions, keeping what was typed
     document.querySelectorAll('input[name="role"]').forEach((r) => r.addEventListener('change', () => {
       const d = keep(); document.getElementById('details').innerHTML = contactFields(d, r.value); wireDetails();

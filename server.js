@@ -106,6 +106,7 @@ function ownUser(u) {
     business: u.business || 'none', businessName: u.businessName || '', emailCopies: u.emailCopies !== false };
 }
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const isPhoto = (p) => typeof p === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(p);
 // Personal and legal details, shared by sign-up and the profile page.
 function applyDetails(u, body) {
   if ('email' in body) u.email = str(body.email, 120);
@@ -126,6 +127,7 @@ function signupProblem(body, role) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(body.dob || '')) return 'Please enter your date of birth';
     if (!str(body.guardianName) || !str(body.guardianContact)) return 'Please give a parent or guardian’s name and phone or email';
   }
+  if (role === 'worker' && !isPhoto(body.photo)) return 'Please add a photo of yourself, so customers can see who they are hiring';
   if (role === 'worker' && !body.rightToWork) return 'You need to confirm you are legally allowed to work or seek work in Bermuda';
   return '';
 }
@@ -161,7 +163,7 @@ async function api(req, res, url) {
     const problem = signupProblem(body, role);
     if (problem) return fail(res, 400, problem);
     const u = { id: newId('u'), role, name, parish: PARISHES.includes(body.parish) ? body.parish : 'Pembroke',
-      headline: '', categories: [], bio: '', background: '', qualifications: [], photo: null, joined: now() };
+      headline: '', categories: [], bio: '', background: '', qualifications: [], photo: isPhoto(body.photo) ? body.photo : null, joined: now() };
     applyDetails(u, body);
     db.users.push(u); saveDb();
     res.setHeader('Set-Cookie', `demoUser=${encodeURIComponent(u.id)}; Path=/; HttpOnly; SameSite=Lax`);
@@ -193,11 +195,27 @@ async function api(req, res, url) {
     me.background = str(body.background);
     me.qualifications = Array.isArray(body.qualifications) ? body.qualifications.map((q) => str(q, 200)).filter(Boolean).slice(0, 20) : me.qualifications;
     me.categories = Array.isArray(body.categories) ? body.categories.filter((c) => CATEGORIES.includes(c)) : me.categories;
-    if (body.photo === null) me.photo = null;
-    else if (typeof body.photo === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(body.photo)) me.photo = body.photo;
+    // People offering services must keep a photo, so they can swap it but not remove it.
+    if (body.photo === null && me.role !== 'worker') me.photo = null;
+    else if (isPhoto(body.photo)) me.photo = body.photo;
     applyDetails(me, body);
     saveDb();
     return send(res, 200, { user: ownUser(me) });
+  }
+
+  if (parts[0] === 'profile' && method === 'DELETE') {
+    if (!me) return fail(res, 401, 'Please choose who you are first');
+    // Remove the person and everything tied to them: their jobs, applications, messages and reviews.
+    const myJobs = new Set(db.jobs.filter((j) => j.customerId === me.id).map((j) => j.id));
+    db.jobs = db.jobs.filter((j) => !myJobs.has(j.id));
+    db.jobs.forEach((j) => { if (j.hiredWorkerId === me.id) { j.hiredWorkerId = null; if (j.status === 'filled') j.status = 'open'; } });
+    db.applications = db.applications.filter((a) => a.workerId !== me.id && !myJobs.has(a.jobId));
+    db.messages = db.messages.filter((m) => m.workerId !== me.id && m.senderId !== me.id && !myJobs.has(m.jobId));
+    db.reviews = db.reviews.filter((r) => r.workerId !== me.id && r.customerId !== me.id && !myJobs.has(r.jobId));
+    db.users = db.users.filter((u) => u.id !== me.id);
+    saveDb();
+    res.setHeader('Set-Cookie', 'demoUser=; Path=/; Max-Age=0; SameSite=Lax');
+    return send(res, 200, { ok: true });
   }
 
   // --- Jobs ---

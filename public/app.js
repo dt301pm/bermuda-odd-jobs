@@ -85,6 +85,10 @@
     home: svg('<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),
   };
 
+  const SOCIAL = {
+    google: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.1 3.5-8.7z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 7.9-2.9l-3.9-3c-1 .7-2.4 1.1-4 1.1-3.1 0-5.7-2.1-6.6-4.9h-4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.4 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.4 6.6l4 3.1C6.3 6.9 8.9 4.8 12 4.8z"/></svg>',
+    apple: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9a4.8 4.8 0 0 0-3.8-2c-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.3-.9a5 5 0 0 0-4.2 2.6c-1.8 3.1-.5 7.7 1.3 10.2.8 1.2 1.8 2.6 3.1 2.5 1.2 0 1.7-.8 3.2-.8s1.9.8 3.2.8 2.2-1.2 3-2.5a10 10 0 0 0 1.4-2.8 4.3 4.3 0 0 1-2.2-4.1zM13.9 5c.7-.8 1.1-1.9 1-3-1 .1-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.5 2.8-1.4z"/></svg>',
+  };
   // Title and back button for each screen. back: where the arrow goes (or 'history').
   function screenInfo(parts) {
     const mode = getMode(); const home = mode === 'hire' ? '#/hire' : mode === 'work' ? '#/work' : '#/';
@@ -554,9 +558,10 @@
       <div class="card">
         <div class="profile-head">
           <span id="ph">${avatar(me, 96)}</span>
-          <label class="btn small ghost" for="photo" style="margin:0">Change photo</label>
+          <label class="btn small ${photo ? 'ghost' : 'coral'}" for="photo" id="photo-btn" style="margin:0">${photo ? 'Change photo' : 'Add your photo'}</label>
           <input type="file" id="photo" accept="image/*" hidden>
-          <button class="btn small light" id="rm-photo" type="button"${photo ? '' : ' hidden'}>Remove photo</button>
+          ${worker ? `<p class="meta" id="photo-need" style="margin:0">${photo ? '' : '⚠️ '}A clear photo of your face is required. Customers see it when you apply.</p>` : ''}
+          <button class="btn small light" id="rm-photo" type="button"${photo && !worker ? '' : ' hidden'}>Remove photo</button>
         </div>
         <label for="name">Name</label><input id="name" value="${esc(me.name)}" maxlength="80">
         <label for="parish">Parish</label><select id="parish">${options(state.meta.parishes, me.parish)}</select>
@@ -572,7 +577,20 @@
       </div>
       <div class="card"><h2>Your details</h2><p class="meta" style="margin-top:0">Only you can see these${worker ? ", apart from your business name" : ""}.</p>${detailsFields(me, me.role)}</div>
       <div id="err"></div>
-      <a class="btn block" href="#/people/${esc(me.id)}" style="margin-top:1rem">View my public profile</a>`;
+      <a class="btn block" href="#/people/${esc(me.id)}" style="margin-top:1rem">View my public profile</a>
+      <div class="danger-zone">
+        <h2>Delete profile</h2>
+        <p class="meta">This permanently removes your profile, ${worker ? 'your applications and reviews' : 'the jobs you posted'} and your messages. It can’t be undone.</p>
+        <button class="btn danger block" id="del-profile" type="button">Delete my profile</button>
+      </div>`;
+
+    document.getElementById('del-profile').onclick = async () => {
+      if (!confirm('Delete your profile for good? This can’t be undone.')) return;
+      try {
+        await api('/profile', { method: 'DELETE' });
+        state.me = null; await loadPeople(); localStorage.removeItem('mode'); location.hash = '#/';
+      } catch (e) { document.getElementById('err').innerHTML = errorBox(e.message); }
+    };
 
     const status = document.getElementById('save-status');
     const v = (id) => (document.getElementById(id) ? document.getElementById(id).value : '');
@@ -607,7 +625,9 @@
       try {
         photo = await resizeImage(f);
         document.getElementById('ph').innerHTML = avatar({ ...me, photo }, 96);
-        document.getElementById('rm-photo').hidden = false;
+        document.getElementById('rm-photo').hidden = worker;
+        const pb = document.getElementById('photo-btn'); pb.textContent = 'Change photo'; pb.className = 'btn small ghost';
+        const pn = document.getElementById('photo-need'); if (pn) pn.textContent = 'A clear photo of your face is required. Customers see it when you apply.';
         pending = null; save();
       } catch (err) { document.getElementById('err').innerHTML = errorBox(err.message); }
     };
@@ -622,7 +642,10 @@
     app.innerHTML = `
       <div class="card">
         <h1>${role === 'worker' ? 'Make your profile' : 'Get started'}</h1>
-        <p class="meta">Demo only: no password needed.</p>
+        <button class="btn social block" type="button" data-social="Google">${SOCIAL.google} Continue with Google</button>
+        <button class="btn social block" type="button" data-social="Apple">${SOCIAL.apple} Continue with Apple</button>
+        <div id="social-note"></div>
+        <div class="or"><span>or sign up with your email</span></div>
         <label for="name">Your name</label><input id="name" maxlength="80" autocomplete="name">
         <label>I want to...</label>
         <div class="segmented" role="radiogroup">
@@ -630,19 +653,39 @@
           <label><input type="radio" name="role" value="customer"${role === 'customer' ? ' checked' : ''}><span>Get help</span></label>
         </div>
         <label for="parish">Parish</label><select id="parish">${options(state.meta.parishes, 'Pembroke')}</select>
+        <div id="photo-block"${role === 'worker' ? '' : ' hidden'}>
+          <label>Your photo <span class="hint">required, so customers can see who they are hiring</span></label>
+          <div class="person"><span id="ph">${avatar({ id: 'new', name: '?' }, 72)}</span>
+            <label class="btn small coral" for="photo" id="photo-btn" style="margin:0">Add your photo</label>
+            <input type="file" id="photo" accept="image/*" hidden></div>
+        </div>
         <div id="details">${detailsFields({}, role)}</div>
         <div id="err"></div><button class="btn coral block" id="go" style="margin-top:1.25rem">Create profile</button>
       </div>`;
     const keep = () => readDetails();
+    let photo = null;
     wireDetails();
+    document.getElementById('photo').onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      try {
+        photo = await resizeImage(f);
+        document.getElementById('ph').innerHTML = avatar({ id: 'new', name: '?', photo }, 72);
+        const pb = document.getElementById('photo-btn'); pb.textContent = 'Change photo'; pb.className = 'btn small ghost';
+      } catch (err) { document.getElementById('err').innerHTML = errorBox(err.message); }
+    };
+    // Demo only: real Google / Apple sign-in needs accounts with Google and Apple first
+    app.querySelectorAll('[data-social]').forEach((b) => b.onclick = () => {
+      document.getElementById('social-note').innerHTML = `<div class="notice">Signing up with ${b.dataset.social} isn’t switched on yet in this demo. For now, please fill in the form below.</div>`;
+    });
     // Switching between "offer my services" and "get help" shows the right questions, keeping what was typed
     document.querySelectorAll('input[name="role"]').forEach((r) => r.addEventListener('change', () => {
       const d = keep(); document.getElementById('details').innerHTML = detailsFields(d, r.value); wireDetails();
+      document.getElementById('photo-block').hidden = r.value !== 'worker';
     }));
     document.getElementById('go').onclick = async () => {
       const r = document.querySelector('input[name="role"]:checked').value;
       try {
-        state.me = (await api('/signup', { method: 'POST', body: { name: document.getElementById('name').value, role: r, parish: document.getElementById('parish').value, ...readDetails() } })).user;
+        state.me = (await api('/signup', { method: 'POST', body: { name: document.getElementById('name').value, role: r, parish: document.getElementById('parish').value, photo: r === 'worker' ? photo : null, ...readDetails() } })).user;
         setMode(state.me.role === 'worker' ? 'work' : 'hire');
         await loadPeople(); location.hash = state.me.role === 'worker' ? '#/profile' : '#/jobs/new';
       } catch (e) { document.getElementById('err').innerHTML = errorBox(e.message); }

@@ -4,6 +4,7 @@ A first working demo of an odd-jobs app for Bermuda. People offering help (babys
 
 ## What you can try
 
+- **Welcome screen**: the app opens by asking whether you're looking for work or need help, then takes you to the right dashboard. Workers see the jobs available with a big "Make my profile" button. Customers see the people offering their services with a big "Post a job" button.
 - **Browse jobs** and filter by type of work or parish.
 - **Browse helpers** and open a profile: photo, about, background, qualifications, star rating and reviews (good and bad).
 - **Post a job** as a customer: date, start and end time, parish, details, and an optional expected pay in BD$.

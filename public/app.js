@@ -4,6 +4,9 @@
 
   const app = document.getElementById('app');
   const state = { me: null, meta: { parishes: [], categories: [] }, people: [] };
+  // "work" = looking for work, "hire" = needs help. Remembered in this browser.
+  const getMode = () => localStorage.getItem('mode') || '';
+  const setMode = (m) => localStorage.setItem('mode', m);
 
   // ---------- Small helpers ----------
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -57,7 +60,12 @@
     list.map((v) => `<option value="${esc(v)}"${v === selected ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const errorBox = (msg) => `<div class="error">${esc(msg)}</div>`;
   function needUser(role) {
-    if (!state.me) return `<div class="card empty"><h2>Choose who you are</h2><p>Use the “Viewing as” box at the top right to pick a sample person, or <a href="#/join">create a new demo profile</a>.</p></div>`;
+    if (!state.me) {
+      const join = role === 'worker' ? ['#/join?role=worker', 'Make my profile'] : ['#/join?role=customer', 'Get started'];
+      return `<div class="card empty"><h2>First, tell us who you are</h2>
+        <p><a class="btn coral big" href="${join[0]}">${join[1]}</a></p>
+        <p class="meta">Or pick a sample person in the “Viewing as” box at the top right.</p></div>`;
+    }
     if (role && state.me.role !== role) return `<div class="card empty"><h2>This page is for ${role}s</h2><p>You are viewing as ${esc(state.me.name)} (${esc(state.me.role)}). Switch person at the top right.</p></div>`;
     return '';
   }
@@ -65,13 +73,21 @@
   // ---------- Header ----------
   function renderHeader() {
     const me = state.me;
-    const links = [['#/', 'Home'], ['#/jobs', 'Find jobs'], ['#/workers', 'Find help']];
-    if (me && me.role === 'customer') links.push(['#/jobs/new', 'Post a job'], ['#/my-jobs', 'My jobs']);
-    if (me && me.role === 'worker') links.push(['#/my-applications', 'My applications']);
+    const mode = getMode();
+    const links = [];
+    if (mode === 'work') {
+      links.push(['#/work', 'Jobs']);
+      if (me && me.role === 'worker') links.push(['#/my-applications', 'My applications']);
+    } else if (mode === 'hire') {
+      links.push(['#/hire', 'Find help'], ['#/jobs/new', 'Post a job']);
+      if (me && me.role === 'customer') links.push(['#/my-jobs', 'My jobs']);
+    }
     if (me) links.push(['#/messages', 'Messages'], ['#/profile', 'My profile']);
-    const here = location.hash || '#/';
-    document.getElementById('nav').innerHTML = links.map(([h, t]) =>
-      `<a href="${h}" class="${here === h || (h !== '#/' && here.startsWith(h + '/') && h !== '#/jobs') ? 'active' : ''}">${t}</a>`).join('');
+    const here = (location.hash || '#/').split('?')[0];
+    let html = links.map(([h, t]) => `<a href="${h}" class="${here === h ? 'active' : ''}">${t}</a>`).join('');
+    if (mode === 'work') html += '<a href="#/hire" class="switch">Need help instead?</a>';
+    if (mode === 'hire') html += '<a href="#/work" class="switch">Looking for work instead?</a>';
+    document.getElementById('nav').innerHTML = html;
 
     const workers = state.people.filter((p) => p.role === 'worker');
     const customers = state.people.filter((p) => p.role === 'customer');
@@ -84,8 +100,12 @@
         <optgroup label="Workers">${workers.map(opt).join('')}</optgroup>
       </select>`;
     document.getElementById('who-select').onchange = async (e) => {
-      if (e.target.value) state.me = (await api('/switch-user', { method: 'POST', body: { userId: e.target.value } })).user;
-      else { await api('/logout', { method: 'POST' }); state.me = null; }
+      if (e.target.value) {
+        state.me = (await api('/switch-user', { method: 'POST', body: { userId: e.target.value } })).user;
+        const m = state.me.role === 'worker' ? 'work' : 'hire';
+        setMode(m);
+        if (location.hash === '#/' || location.hash === '' || location.hash.startsWith('#/work') || location.hash.startsWith('#/hire')) { location.hash = '#/' + m; return; }
+      } else { await api('/logout', { method: 'POST' }); state.me = null; }
       route();
     };
   }
@@ -108,54 +128,70 @@
     </a>`;
   }
 
-  async function pageHome() {
-    const [{ jobs }, { users }] = await Promise.all([api('/jobs'), api('/users?role=worker')]);
-    const topWorkers = users.slice().sort((a, b) => (b.rating.average || 0) - (a.rating.average || 0)).slice(0, 3);
+  function pageWelcome() {
     app.innerHTML = `
-      <section class="hero">
-        <h1>Island help, close to home.</h1>
-        <p>Find a trusted babysitter, gardener, handyman or tutor in your parish. Post a job, get applications, and message the person you like.</p>
-        <div class="actions">
-          <a class="btn coral" href="#/jobs/new">Post a job</a>
-          <a class="btn light" href="#/jobs">Browse jobs</a>
-          <a class="btn light" href="#/join">Offer your services</a>
+      <section class="hero welcome">
+        <h1>Welcome to Bermuda Odd Jobs</h1>
+        <p>Local help and local work, from St. George's to Sandys.</p>
+        <h2 class="ask">What would you like to do?</h2>
+        <div class="choices">
+          <a class="choice" href="#/work">
+            <span class="icon" aria-hidden="true">🧰</span>
+            <strong>I'm looking for work</strong>
+            <span>See jobs people have posted and apply for them.</span>
+          </a>
+          <a class="choice" href="#/hire">
+            <span class="icon" aria-hidden="true">🏡</span>
+            <strong>I need help with a job</strong>
+            <span>See who is offering their services, or post a job.</span>
+          </a>
         </div>
         <div class="cottages" aria-hidden="true"><div class="cottage c-pink"></div><div class="cottage c-yellow"></div><div class="cottage c-lilac"></div><div class="cottage c-blue"></div></div>
         <svg class="sand" viewBox="0 0 1200 70" preserveAspectRatio="none" aria-hidden="true">
           <path d="M0 30 C200 0 400 60 600 30 S1000 0 1200 30 V70 H0z" fill="#fbe3e1"/>
           <path d="M0 45 C250 25 450 70 700 45 S1050 25 1200 45 V70 H0z" fill="#f6c4c1"/>
         </svg>
-      </section>
-      <div class="section-head"><h2>Latest jobs</h2><a href="#/jobs">See all jobs →</a></div>
-      <div class="grid">${jobs.slice(0, 6).map(jobCard).join('') || '<p class="empty">No open jobs yet.</p>'}</div>
-      <div class="section-head"><h2>Top-rated helpers</h2><a href="#/workers">See everyone →</a></div>
-      <div class="grid">${topWorkers.map(workerCard).join('')}</div>`;
+      </section>`;
+  }
+
+  // Big call-to-action panel at the top of each dashboard
+  function ctaPanel(title, text, btnHref, btnText) {
+    return `<div class="cta-panel"><div><h2>${title}</h2><p>${text}</p></div>
+      <a class="btn coral big" href="${btnHref}">${btnText}</a></div>`;
   }
 
   async function pageJobs(params) {
     const cat = params.get('category') || ''; const parish = params.get('parish') || '';
     const q = new URLSearchParams(); if (cat) q.set('category', cat); if (parish) q.set('parish', parish);
     const { jobs } = await api('/jobs?' + q);
+    const me = state.me;
+    const cta = me && me.role === 'worker'
+      ? ctaPanel(`Hi ${esc(me.name.split(' ')[0])}, here are the jobs you can apply for`, 'Open any job to read the details and apply with a short message.', '#/profile', 'Edit my profile')
+      : ctaPanel('Want to apply for these jobs?', 'Make your profile first. Customers will see your photo, experience, qualifications and reviews when you apply.', '#/join?role=worker', 'Make my profile');
     app.innerHTML = `
-      <h1>Find jobs</h1>
+      ${cta}
+      <h1>Jobs available now</h1>
       <div class="filters">
         <select id="f-cat">${options(state.meta.categories, cat, 'All types of work')}</select>
         <select id="f-parish">${options(state.meta.parishes, parish, 'All parishes')}</select>
       </div>
       <div class="grid">${jobs.map(jobCard).join('') || '<div class="card empty">No open jobs match. Try another filter.</div>'}</div>`;
     const go = () => { const p = new URLSearchParams(); const c = document.getElementById('f-cat').value; const pa = document.getElementById('f-parish').value;
-      if (c) p.set('category', c); if (pa) p.set('parish', pa); location.hash = '#/jobs' + (p.toString() ? '?' + p : ''); };
+      if (c) p.set('category', c); if (pa) p.set('parish', pa); location.hash = '#/work' + (p.toString() ? '?' + p : ''); };
     document.getElementById('f-cat').onchange = go; document.getElementById('f-parish').onchange = go;
   }
 
   async function pageWorkers(params) {
     const cat = params.get('category') || '';
     const { users } = await api('/users?role=worker' + (cat ? '&category=' + encodeURIComponent(cat) : ''));
+    const isCustomer = state.me && state.me.role === 'customer';
     app.innerHTML = `
-      <h1>Find help</h1>
+      ${ctaPanel('Need something done?', 'Post a job and people offering their services will apply. Or browse the people below and see their reviews.',
+        isCustomer ? '#/jobs/new' : '#/join?role=customer', 'Post a job')}
+      <h1>People offering their services</h1>
       <div class="filters"><select id="f-cat">${options(state.meta.categories, cat, 'All types of work')}</select></div>
       <div class="grid">${users.map(workerCard).join('') || '<div class="card empty">Nobody offers this yet.</div>'}</div>`;
-    document.getElementById('f-cat').onchange = (e) => { location.hash = '#/workers' + (e.target.value ? '?category=' + encodeURIComponent(e.target.value) : ''); };
+    document.getElementById('f-cat').onchange = (e) => { location.hash = '#/hire' + (e.target.value ? '?category=' + encodeURIComponent(e.target.value) : ''); };
   }
 
   async function pagePerson(id) {
@@ -231,10 +267,12 @@
     } else if (me) {
       side = '<div class="card"><p class="meta">Customers can’t apply for jobs. Switch to a worker at the top right to try applying.</p></div>';
     } else {
-      side = needUser();
+      side = `<div class="card"><h2>Want this job?</h2><p>Make your profile so ${esc(j.customer.name.split(' ')[0])} can see your experience and reviews, then apply.</p>
+        <a class="btn coral big" href="#/join?role=worker">Make my profile</a>
+        <p class="meta" style="margin-top:.75rem">Or pick a sample worker in the “Viewing as” box at the top right.</p></div>`;
     }
     app.innerHTML = `
-      <p><a href="#/jobs">← All jobs</a></p>
+      <p><a href="#/${getMode() === 'hire' ? 'my-jobs' : 'work'}">← Back</a></p>
       <div class="two-col">
         <div class="card">
           <div>${statusPill(j.status)}<span class="pill">${esc(j.category)}</span><span class="pill blue">📍 ${esc(j.parish)}</span></div>
@@ -325,7 +363,7 @@
       <div class="grid">${mine.map(({ c, j }) => `<a class="card" href="#/jobs/${esc(j.id)}">
         <div>${statusPill(j.status)}${j.hiredWorkerId === state.me.id ? '<span class="pill green">You were chosen</span>' : ''}</div>
         <h3>${esc(j.title)}</h3><div class="meta">📅 ${fmtDate(j.date)} · ${esc(j.parish)}</div>
-        <div class="meta">Last message ${ago(c.last.createdAt)}</div></a>`).join('') || '<div class="card empty">You haven’t applied for anything yet. <a href="#/jobs">Find jobs</a></div>'}</div>`;
+        <div class="meta">Last message ${ago(c.last.createdAt)}</div></a>`).join('') || '<div class="card empty">You haven’t applied for anything yet. <a href="#/work">Find jobs</a></div>'}</div>`;
   }
 
   async function pageMessages(jobId, workerId) {
@@ -419,21 +457,23 @@
     };
   }
 
-  function pageJoin() {
+  function pageJoin(params) {
+    const role = params.get('role') === 'worker' ? 'worker' : 'customer';
     app.innerHTML = `
       <div class="card" style="max-width:560px;margin:0 auto">
-        <h1>Join Bermuda Odd Jobs</h1>
+        <h1>${role === 'worker' ? 'Make your profile' : 'Get started'}</h1>
         <p class="meta">Demo only: this just creates a sample profile, no password needed.</p>
         <label for="name">Your name</label><input id="name" maxlength="80">
         <label for="role">I want to...</label>
-        <select id="role"><option value="customer">Get help (post jobs)</option><option value="worker">Offer my services (apply for jobs)</option></select>
+        <select id="role"><option value="customer"${role === 'customer' ? ' selected' : ''}>Get help (post jobs)</option><option value="worker"${role === 'worker' ? ' selected' : ''}>Offer my services (apply for jobs)</option></select>
         <label for="parish">Parish</label><select id="parish">${options(state.meta.parishes, 'Pembroke')}</select>
         <div id="err"></div><button class="btn coral" id="go" style="margin-top:1rem">Create profile</button>
       </div>`;
     document.getElementById('go').onclick = async () => {
       try {
         state.me = (await api('/signup', { method: 'POST', body: { name: document.getElementById('name').value, role: document.getElementById('role').value, parish: document.getElementById('parish').value } })).user;
-        await loadPeople(); location.hash = '#/profile';
+        setMode(state.me.role === 'worker' ? 'work' : 'hire');
+        await loadPeople(); location.hash = state.me.role === 'worker' ? '#/profile' : '#/jobs/new';
       } catch (e) { document.getElementById('err').innerHTML = errorBox(e.message); }
     };
   }
@@ -444,20 +484,22 @@
     const [pathPart, query] = raw.split('?');
     const parts = pathPart.split('/').filter(Boolean);
     const params = new URLSearchParams(query || '');
-    renderHeader();
     window.scrollTo(0, 0);
     try {
-      if (!parts.length) await pageHome();
+      if (parts[0] === 'work' || parts[0] === 'jobs' && !parts[1]) setMode('work');
+      if (parts[0] === 'hire' || parts[0] === 'workers') setMode('hire');
+      renderHeader();
+      if (!parts.length) pageWelcome();
       else if (parts[0] === 'jobs' && parts[1] === 'new') pageNewJob();
       else if (parts[0] === 'jobs' && parts[1]) await pageJob(parts[1]);
-      else if (parts[0] === 'jobs') await pageJobs(params);
-      else if (parts[0] === 'workers') await pageWorkers(params);
+      else if (parts[0] === 'jobs' || parts[0] === 'work') await pageJobs(params);
+      else if (parts[0] === 'workers' || parts[0] === 'hire') await pageWorkers(params);
       else if (parts[0] === 'people' && parts[1]) await pagePerson(parts[1]);
       else if (parts[0] === 'messages') await pageMessages(parts[1], parts[2]);
       else if (parts[0] === 'my-jobs') await pageMyJobs();
       else if (parts[0] === 'my-applications') await pageMyApplications();
       else if (parts[0] === 'profile') pageProfile();
-      else if (parts[0] === 'join') pageJoin();
+      else if (parts[0] === 'join') pageJoin(params);
       else app.innerHTML = '<div class="card empty"><h2>Page not found</h2><a href="#/">Go home</a></div>';
     } catch (e) {
       app.innerHTML = errorBox(e.message);

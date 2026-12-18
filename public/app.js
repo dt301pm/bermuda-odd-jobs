@@ -64,42 +64,114 @@
       const join = role === 'worker' ? ['#/join?role=worker', 'Make my profile'] : ['#/join?role=customer', 'Get started'];
       return `<div class="card empty"><h2>First, tell us who you are</h2>
         <p><a class="btn coral big" href="${join[0]}">${join[1]}</a></p>
-        <p class="meta">Or pick a sample person in the “Viewing as” box at the top right.</p></div>`;
+        <p class="meta">Or pick a sample person in the account menu (tap the picture at the top right).</p></div>`;
     }
     if (role && state.me.role !== role) return `<div class="card empty"><h2>This page is for ${role}s</h2><p>You are viewing as ${esc(state.me.name)} (${esc(state.me.role)}). Switch person at the top right.</p></div>`;
     return '';
   }
 
-  // ---------- Header ----------
-  function renderHeader() {
-    const me = state.me;
-    const mode = getMode();
-    const links = [];
-    if (mode === 'work') {
-      links.push(['#/work', 'Jobs']);
-      if (me && me.role === 'worker') links.push(['#/my-applications', 'My applications']);
-    } else if (mode === 'hire') {
-      links.push(['#/hire', 'Find help'], ['#/jobs/new', 'Post a job']);
-      if (me && me.role === 'customer') links.push(['#/my-jobs', 'My jobs']);
-    }
-    if (me) links.push(['#/messages', 'Messages'], ['#/profile', 'My profile']);
-    const here = (location.hash || '#/').split('?')[0];
-    let html = links.map(([h, t]) => `<a href="${h}" class="${here === h ? 'active' : ''}">${t}</a>`).join('');
-    if (mode === 'work') html += '<a href="#/hire" class="switch">Need help instead?</a>';
-    if (mode === 'hire') html += '<a href="#/work" class="switch">Looking for work instead?</a>';
-    document.getElementById('nav').innerHTML = html;
+  // ---------- App chrome: top bar, bottom tabs, account sheet ----------
+  const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ICON = {
+    jobs: svg('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>'),
+    people: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 5.5 5"/>'),
+    plus: svg('<path d="M12 5v14M5 12h14"/>'),
+    list: svg('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>'),
+    chat: svg('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'),
+    user: svg('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+    back: svg('<path d="M15 5l-7 7 7 7"/>'),
+    send: svg('<path d="M4 12l16-8-6 16-3-7z"/>'),
+    swap: svg('<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>'),
+    home: svg('<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),
+  };
 
+  // Title and back button for each screen. back: where the arrow goes (or 'history').
+  function screenInfo(parts) {
+    const mode = getMode(); const home = mode === 'hire' ? '#/hire' : mode === 'work' ? '#/work' : '#/';
+    const p0 = parts[0];
+    if (!p0) return { brand: true };
+    if (p0 === 'work' || (p0 === 'jobs' && !parts[1])) return { brand: true };
+    if (p0 === 'hire' || p0 === 'workers') return { brand: true };
+    if (p0 === 'jobs' && parts[1] === 'new') return { title: 'Post a job' };
+    if (p0 === 'jobs') return { title: 'Job details', back: 'history' };
+    if (p0 === 'people') return { title: 'Profile', back: 'history' };
+    if (p0 === 'messages' && parts[1]) return { title: 'Chat', back: '#/messages' };
+    if (p0 === 'messages') return { title: 'Messages' };
+    if (p0 === 'my-jobs') return { title: 'My jobs' };
+    if (p0 === 'my-applications') return { title: 'My applications' };
+    if (p0 === 'profile') return { title: 'Edit profile' };
+    if (p0 === 'join') return { title: 'Sign up', back: home };
+    return { title: 'Bermuda Odd Jobs', back: home };
+  }
+
+  function renderChrome(parts) {
+    const me = state.me; const mode = getMode();
+    const info = screenInfo(parts);
+    const bar = document.getElementById('appbar');
+    const backBtn = info.back ? `<a class="icon-btn" id="back-btn" href="${info.back === 'history' ? '#' : info.back}" aria-label="Back">${ICON.back}</a>` : '';
+    const left = info.brand
+      ? `<a href="#/" class="brand" style="text-decoration:none;color:inherit"><img src="/logo.svg" alt="" width="32" height="32"><span>Bermuda <strong>Odd Jobs</strong></span></a>`
+      : `${backBtn}<div class="title">${esc(info.title)}</div>`;
+    const right = `<button class="icon-btn me-btn" id="me-btn" aria-label="Account and switch person">${me ? avatar(me, 34) : ICON.user}</button>`;
+    bar.innerHTML = left + right;
+    const bb = document.getElementById('back-btn');
+    if (bb && info.back === 'history') bb.onclick = (e) => { e.preventDefault(); if (history.length > 1) history.back(); else location.hash = '#/'; };
+    document.getElementById('me-btn').onclick = openSheet;
+
+    // Bottom tabs
+    const tabs = [];
+    if (mode === 'work') {
+      tabs.push(['#/work', 'Jobs', ICON.jobs]);
+      tabs.push(['#/my-applications', 'Applied', ICON.list]);
+      tabs.push(['#/messages', 'Messages', ICON.chat]);
+      tabs.push([me ? '#/people/' + me.id : '#/join?role=worker', 'Profile', ICON.user]);
+    } else if (mode === 'hire') {
+      tabs.push(['#/hire', 'Find help', ICON.people]);
+      tabs.push(['#/my-jobs', 'My jobs', ICON.list]);
+      tabs.push(['#/jobs/new', 'Post', ICON.plus, 'fab']);
+      tabs.push(['#/messages', 'Messages', ICON.chat]);
+      tabs.push([me ? '#/people/' + me.id : '#/join?role=customer', 'Profile', ICON.user]);
+    }
+    const here = '#/' + parts.join('/');
+    const isActive = (h) => {
+      const base = h.split('?')[0];
+      if (base === here) return true;
+      if (base === '#/messages' && parts[0] === 'messages') return true;
+      if (base === '#/work' && parts[0] === 'jobs' && parts[1] && parts[1] !== 'new') return true;
+      if (/^#\/(people|join)/.test(base) && (parts[0] === 'profile' || (me && here === '#/people/' + me.id))) return true;
+      return false;
+    };
+    const tb = document.getElementById('tabbar');
+    tb.hidden = !tabs.length;
+    tb.innerHTML = tabs.map(([h, t, ic, cls]) => cls === 'fab'
+      ? `<a href="${h}" class="fab ${isActive(h) ? 'active' : ''}"><span class="fab-circle">${ic}</span>${t}</a>`
+      : `<a href="${h}" class="${isActive(h) ? 'active' : ''}">${ic}<span>${t}</span></a>`).join('');
+  }
+
+  function closeSheet() { document.getElementById('sheet').hidden = true; document.getElementById('sheet-backdrop').hidden = true; }
+  function openSheet() {
+    const me = state.me; const mode = getMode();
     const workers = state.people.filter((p) => p.role === 'worker');
     const customers = state.people.filter((p) => p.role === 'customer');
     const opt = (p) => `<option value="${esc(p.id)}"${me && me.id === p.id ? ' selected' : ''}>${esc(p.name)}</option>`;
-    document.getElementById('who').innerHTML = `
-      <label for="who-select" style="margin:0;font-weight:500">Viewing as</label>
+    const sheet = document.getElementById('sheet');
+    sheet.innerHTML = `<div class="grabber"></div>
+      ${me ? `<div class="person" style="margin-bottom:.5rem">${avatar(me, 52)}<div><strong>${esc(me.name)}</strong><div class="meta">${me.role === 'worker' ? 'Offering services' : 'Customer'} · ${esc(me.parish)}</div></div></div>` : '<h2>Not signed in</h2>'}
+      ${me ? `<a class="menu-item" href="#/profile">${ICON.user}Edit my profile</a>` : ''}
+      ${mode === 'work' ? `<a class="menu-item" href="#/hire">${ICON.swap}Switch to: I need help</a>` : ''}
+      ${mode === 'hire' ? `<a class="menu-item" href="#/work">${ICON.swap}Switch to: I'm looking for work</a>` : ''}
+      <a class="menu-item" href="#/">${ICON.home}Back to the start screen</a>
+      <label for="who-select">Demo: view the app as</label>
       <select id="who-select">
         <option value="">Nobody (visitor)</option>
         <optgroup label="Customers">${customers.map(opt).join('')}</optgroup>
         <optgroup label="Workers">${workers.map(opt).join('')}</optgroup>
-      </select>`;
+      </select>
+      <p class="meta" style="margin-top:.75rem">Demo version: no real accounts or payments. Payments are arranged directly between you and the worker.</p>`;
+    sheet.hidden = false; document.getElementById('sheet-backdrop').hidden = false;
+    sheet.querySelectorAll('a').forEach((a) => a.addEventListener('click', closeSheet));
     document.getElementById('who-select').onchange = async (e) => {
+      closeSheet();
       if (e.target.value) {
         state.me = (await api('/switch-user', { method: 'POST', body: { userId: e.target.value } })).user;
         const m = state.me.role === 'worker' ? 'work' : 'hire';
@@ -109,55 +181,58 @@
       route();
     };
   }
+  document.getElementById('sheet-backdrop').onclick = closeSheet;
 
   // ---------- Pages ----------
   function jobCard(j) {
     return `<a class="card job-card" href="#/jobs/${esc(j.id)}">
-      <div>${statusPill(j.status)}<span class="pill">${esc(j.category)}</span><span class="pill blue">${esc(j.parish)}</span></div>
+      <div>${statusPill(j.status)}<span class="pill">${esc(j.category)}</span><span class="pill blue">📍 ${esc(j.parish)}</span></div>
       <h3>${esc(j.title)}</h3>
-      <div class="when">📅 ${fmtDate(j.date)}${timeRange(j) ? ' · 🕗 ' + timeRange(j) : ''}</div>
-      <div>${j.pay != null ? `<span class="pay">${money(j.pay)}</span>` : '<span class="meta">Pay: open to offers</span>'}
-        <span class="meta"> · ${j.applicationCount} applied</span></div>
+      <div class="when meta">📅 ${fmtDate(j.date)}${timeRange(j) ? ' · ' + timeRange(j) : ''}</div>
+      <div class="foot">${j.pay != null ? `<span class="pay">${money(j.pay)}</span>` : '<span class="meta">Open to offers</span>'}
+        <span class="meta">${j.applicationCount} applied ›</span></div>
     </a>`;
   }
   function workerCard(u) {
-    return `<a class="card" href="#/people/${esc(u.id)}">
-      <div class="person">${avatar(u, 60)}<div><h3>${esc(u.name)}</h3><div class="meta">${esc(u.headline || '')}</div></div></div>
-      <div style="margin-top:.6rem">${ratingLine(u.rating)}</div>
-      <div style="margin-top:.4rem">${(u.categories || []).map((c) => `<span class="pill">${esc(c)}</span>`).join('')}<span class="pill blue">${esc(u.parish)}</span></div>
+    return `<a class="card chev" href="#/people/${esc(u.id)}">
+      <div class="person">${avatar(u, 56)}<div style="min-width:0"><h3 style="margin:0">${esc(u.name)}</h3><div class="meta">${esc(u.headline || '')}</div>
+        <div style="margin-top:.2rem;font-size:.9rem">${ratingLine(u.rating)}</div></div></div>
+      <div style="margin-top:.6rem">${(u.categories || []).map((c) => `<span class="pill">${esc(c)}</span>`).join('')}<span class="pill blue">📍 ${esc(u.parish)}</span></div>
     </a>`;
   }
 
   function pageWelcome() {
+    app.classList.add('full');
     app.innerHTML = `
-      <section class="hero welcome">
-        <h1>Welcome to Bermuda Odd Jobs</h1>
-        <p>Local help and local work, from St. George's to Sandys.</p>
-        <h2 class="ask">What would you like to do?</h2>
-        <div class="choices">
-          <a class="choice" href="#/work">
-            <span class="icon" aria-hidden="true">🧰</span>
-            <strong>I'm looking for work</strong>
-            <span>See jobs people have posted and apply for them.</span>
-          </a>
-          <a class="choice" href="#/hire">
-            <span class="icon" aria-hidden="true">🏡</span>
-            <strong>I need help with a job</strong>
-            <span>See who is offering their services, or post a job.</span>
-          </a>
-        </div>
+      <section class="welcome">
+        <img class="logo" src="/logo.svg" alt="">
+        <h1>Bermuda Odd Jobs</h1>
+        <p class="sub">Local help and local work,<br>from St. George's to Sandys.</p>
         <div class="cottages" aria-hidden="true"><div class="cottage c-pink"></div><div class="cottage c-yellow"></div><div class="cottage c-lilac"></div><div class="cottage c-blue"></div></div>
-        <svg class="sand" viewBox="0 0 1200 70" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 30 C200 0 400 60 600 30 S1000 0 1200 30 V70 H0z" fill="#fbe3e1"/>
-          <path d="M0 45 C250 25 450 70 700 45 S1050 25 1200 45 V70 H0z" fill="#f6c4c1"/>
+        <svg class="sand" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 18 C70 0 140 34 210 16 S340 2 400 16 V40 H0z" fill="#f6c4c1"/>
+          <path d="M0 28 C90 14 160 40 250 26 S360 16 400 26 V40 H0z" fill="#fbe3e1"/>
         </svg>
+        <div class="welcome-bottom">
+          <h2 class="ask">What would you like to do?</h2>
+          <div class="choices">
+            <a class="choice" href="#/work">
+              <span class="icon" aria-hidden="true">🧰</span>
+              <span><strong>I'm looking for work</strong><span class="desc">See jobs people have posted and apply.</span></span>
+            </a>
+            <a class="choice" href="#/hire">
+              <span class="icon" aria-hidden="true">🏡</span>
+              <span><strong>I need help with a job</strong><span class="desc">Find local people, or post a job.</span></span>
+            </a>
+          </div>
+        </div>
       </section>`;
   }
 
   // Big call-to-action panel at the top of each dashboard
   function ctaPanel(title, text, btnHref, btnText) {
-    return `<div class="cta-panel"><div><h2>${title}</h2><p>${text}</p></div>
-      <a class="btn coral big" href="${btnHref}">${btnText}</a></div>`;
+    return `<div class="cta-panel"><h2>${title}</h2><p>${text}</p>
+      <a class="btn" href="${btnHref}">${btnText}</a></div>`;
   }
 
   async function pageJobs(params) {
@@ -170,10 +245,10 @@
       : ctaPanel('Want to apply for these jobs?', 'Make your profile first. Customers will see your photo, experience, qualifications and reviews when you apply.', '#/join?role=worker', 'Make my profile');
     app.innerHTML = `
       ${cta}
-      <h1>Jobs available now</h1>
+      <h1 class="page-title">Jobs near you</h1>
       <div class="filters">
-        <select id="f-cat">${options(state.meta.categories, cat, 'All types of work')}</select>
-        <select id="f-parish">${options(state.meta.parishes, parish, 'All parishes')}</select>
+        <select id="f-cat" class="${cat ? 'on' : ''}">${options(state.meta.categories, cat, 'All types of work')}</select>
+        <select id="f-parish" class="${parish ? 'on' : ''}">${options(state.meta.parishes, parish, 'All parishes')}</select>
       </div>
       <div class="grid">${jobs.map(jobCard).join('') || '<div class="card empty">No open jobs match. Try another filter.</div>'}</div>`;
     const go = () => { const p = new URLSearchParams(); const c = document.getElementById('f-cat').value; const pa = document.getElementById('f-parish').value;
@@ -188,8 +263,8 @@
     app.innerHTML = `
       ${ctaPanel('Need something done?', 'Post a job and people offering their services will apply. Or browse the people below and see their reviews.',
         isCustomer ? '#/jobs/new' : '#/join?role=customer', 'Post a job')}
-      <h1>People offering their services</h1>
-      <div class="filters"><select id="f-cat">${options(state.meta.categories, cat, 'All types of work')}</select></div>
+      <h1 class="page-title">People who can help</h1>
+      <div class="filters"><select id="f-cat" class="${cat ? 'on' : ''}">${options(state.meta.categories, cat, 'All types of work')}</select></div>
       <div class="grid">${users.map(workerCard).join('') || '<div class="card empty">Nobody offers this yet.</div>'}</div>`;
     document.getElementById('f-cat').onchange = (e) => { location.hash = '#/hire' + (e.target.value ? '?category=' + encodeURIComponent(e.target.value) : ''); };
   }
@@ -250,7 +325,7 @@
               <p class="meta">Once the job is done, tell others how it went. Be fair and honest.</p>
               <div class="star-pick" id="star-pick">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-star="${n}" aria-label="${n} stars">★</button>`).join('')}</div>
               <label for="rv-text">Your review</label><textarea id="rv-text" placeholder="What went well? Anything that could be better?"></textarea>
-              <div id="rv-err"></div><button class="btn" id="rv-send" style="margin-top:.75rem">Post review</button></div>`;
+              <div id="rv-err"></div><button class="btn block" id="rv-send" style="margin-top:.75rem">Post review</button></div>`;
       }
     } else if (me && me.role === 'worker') {
       if (data.myApplication) {
@@ -262,17 +337,16 @@
           <p class="meta">Send ${esc(j.customer.name.split(' ')[0])} a short message. They will see your profile and reviews, and can reply to you here.</p>
           <label for="ap-msg">Your message</label>
           <textarea id="ap-msg" placeholder="Hi! I would love to help. Here's why I'm a good fit..."></textarea>
-          <div id="ap-err"></div><button class="btn coral" id="ap-send" style="margin-top:.75rem">Apply</button></div>`;
+          <div id="ap-err"></div><button class="btn coral block" id="ap-send" style="margin-top:.75rem">Apply</button></div>`;
       } else side = '<div class="card"><p>This job is no longer taking applications.</p></div>';
     } else if (me) {
       side = '<div class="card"><p class="meta">Customers can’t apply for jobs. Switch to a worker at the top right to try applying.</p></div>';
     } else {
       side = `<div class="card"><h2>Want this job?</h2><p>Make your profile so ${esc(j.customer.name.split(' ')[0])} can see your experience and reviews, then apply.</p>
         <a class="btn coral big" href="#/join?role=worker">Make my profile</a>
-        <p class="meta" style="margin-top:.75rem">Or pick a sample worker in the “Viewing as” box at the top right.</p></div>`;
+        <p class="meta" style="margin-top:.75rem">Or pick a sample worker in the account menu (tap the picture at the top right).</p></div>`;
     }
     app.innerHTML = `
-      <p><a href="#/${getMode() === 'hire' ? 'my-jobs' : 'work'}">← Back</a></p>
       <div class="two-col">
         <div class="card">
           <div>${statusPill(j.status)}<span class="pill">${esc(j.category)}</span><span class="pill blue">📍 ${esc(j.parish)}</span></div>
@@ -335,7 +409,7 @@
         <textarea id="desc" placeholder="Anything the worker should know"></textarea>
         <p class="meta">Don’t include your address here. You can share it privately by message once you have chosen someone.</p>
         <div id="err"></div>
-        <button class="btn coral" id="post">Post job</button>
+        <button class="btn coral block" id="post" style="margin-top:1rem">Post job</button>
       </div>`;
     document.getElementById('post').onclick = async () => {
       const v = (id) => document.getElementById(id).value;
@@ -350,7 +424,7 @@
   async function pageMyJobs() {
     const block = needUser('customer'); if (block) { app.innerHTML = block; return; }
     const { jobs } = await api('/jobs?mine=1');
-    app.innerHTML = `<div class="section-head" style="margin-top:0"><h1>My jobs</h1><a class="btn coral" href="#/jobs/new">Post a job</a></div>
+    app.innerHTML = `<a class="btn coral block" href="#/jobs/new" style="margin-bottom:1rem">＋ Post a new job</a>
       <div class="grid">${jobs.map(jobCard).join('') || '<div class="card empty">You haven’t posted any jobs yet.</div>'}</div>`;
   }
 
@@ -359,8 +433,8 @@
     const { conversations } = await api('/conversations');
     const { jobs } = await api('/jobs?status=all');
     const mine = conversations.map((c) => ({ c, j: jobs.find((x) => x.id === c.jobId) })).filter((x) => x.j);
-    app.innerHTML = `<h1>My applications</h1>
-      <div class="grid">${mine.map(({ c, j }) => `<a class="card" href="#/jobs/${esc(j.id)}">
+    app.innerHTML = `
+      <div class="grid">${mine.map(({ c, j }) => `<a class="card chev" href="#/jobs/${esc(j.id)}">
         <div>${statusPill(j.status)}${j.hiredWorkerId === state.me.id ? '<span class="pill green">You were chosen</span>' : ''}</div>
         <h3>${esc(j.title)}</h3><div class="meta">📅 ${fmtDate(j.date)} · ${esc(j.parish)}</div>
         <div class="meta">Last message ${ago(c.last.createdAt)}</div></a>`).join('') || '<div class="card empty">You haven’t applied for anything yet. <a href="#/work">Find jobs</a></div>'}</div>`;
@@ -368,24 +442,25 @@
 
   async function pageMessages(jobId, workerId) {
     const block = needUser(); if (block) { app.innerHTML = block; return; }
-    const { conversations } = await api('/conversations');
-    let thread = '<div class="card empty">Pick a conversation on the left.</div>';
     if (jobId && workerId) {
+      // Full-screen chat, like a messaging app
       const t = await api(`/conversations/${encodeURIComponent(jobId)}/${encodeURIComponent(workerId)}`);
-      thread = `<div class="card">
-        <div class="person" style="margin-bottom:.75rem">${avatar(t.other, 44)}<div>
-          <a href="#/people/${esc(t.other.id)}"><strong>${esc(t.other.name)}</strong></a>
-          <div class="meta">About: <a href="#/jobs/${esc(t.job.id)}">${esc(t.job.title)}</a> · ${fmtDate(t.job.date)}</div></div></div>
+      const title = document.querySelector('#appbar .title');
+      if (title) title.innerHTML = `<a href="#/people/${esc(t.other.id)}" class="person" style="text-decoration:none;color:inherit;gap:.5rem">${avatar(t.other, 32)}<span style="overflow:hidden;text-overflow:ellipsis">${esc(t.other.name)}</span></a>`;
+      app.classList.add('full');
+      app.innerHTML = `<div class="chat">
+        <div class="chat-head meta">About: <a href="#/jobs/${esc(t.job.id)}">${esc(t.job.title)}</a> · ${fmtDate(t.job.date)}</div>
         <div class="thread" id="thread">${t.messages.map((m) => `<div class="bubble ${m.senderId === state.me.id ? 'mine' : ''}">${esc(m.text)}<span class="time">${ago(m.createdAt)}</span></div>`).join('')}</div>
-        <div class="composer"><textarea id="msg" placeholder="Write a message..."></textarea><button class="btn" id="send">Send</button></div>
-        <div id="err"></div></div>`;
+        <div id="err"></div>
+        <div class="composer"><textarea id="msg" placeholder="Message" rows="1"></textarea><button class="btn" id="send" aria-label="Send">${ICON.send}</button></div>
+      </div>`;
+    } else {
+      const { conversations } = await api('/conversations');
+      app.innerHTML = `<div class="card conv-list" style="padding:0">${conversations.map((c) => `<a href="#/messages/${esc(c.jobId)}/${esc(c.workerId)}">
+        <div class="person">${avatar(c.other, 46)}<div style="min-width:0;flex:1"><div style="display:flex;justify-content:space-between;gap:.5rem"><strong>${esc(c.other.name)}</strong>
+        <span class="meta" style="font-size:.78rem;white-space:nowrap">${ago(c.last.createdAt)}</span></div>
+        <div class="meta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.jobTitle)}</div></div></div></a>`).join('') || '<p class="meta empty">No conversations yet. They start when a worker applies for a job.</p>'}</div>`;
     }
-    app.innerHTML = `<h1>Messages</h1><div class="inbox">
-      <div class="card conv-list">${conversations.map((c) => `<a href="#/messages/${esc(c.jobId)}/${esc(c.workerId)}" class="${c.jobId === jobId && c.workerId === workerId ? 'active' : ''}">
-        <div class="person">${avatar(c.other, 38)}<div style="min-width:0"><strong>${esc(c.other.name)}</strong>
-        <div class="meta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.jobTitle)}</div>
-        <div class="meta" style="font-size:.8rem">${ago(c.last.createdAt)}</div></div></div></a>`).join('') || '<p class="meta">No conversations yet. They start when a worker applies for a job.</p>'}</div>
-      <div>${thread}</div></div>`;
     const th = document.getElementById('thread'); if (th) th.scrollTop = th.scrollHeight;
     const send = document.getElementById('send');
     if (send) {
@@ -437,8 +512,8 @@
         ${worker ? `<label for="bg">Background and experience</label><textarea id="bg">${esc(me.background)}</textarea>
           <label for="q">Qualifications <span class="hint">one per line</span></label><textarea id="q">${esc((me.qualifications || []).join('\n'))}</textarea>` : ''}
         <div id="err"></div>
-        <button class="btn" id="save" style="margin-top:1rem">Save profile</button>
-        <a class="btn ghost" href="#/people/${esc(me.id)}" style="margin-top:1rem">View my public profile</a>
+        <button class="btn block" id="save" style="margin-top:1rem">Save profile</button>
+        <a class="btn ghost block" href="#/people/${esc(me.id)}">View my public profile</a>
       </div>`;
     document.getElementById('photo').onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
@@ -467,7 +542,7 @@
         <label for="role">I want to...</label>
         <select id="role"><option value="customer"${role === 'customer' ? ' selected' : ''}>Get help (post jobs)</option><option value="worker"${role === 'worker' ? ' selected' : ''}>Offer my services (apply for jobs)</option></select>
         <label for="parish">Parish</label><select id="parish">${options(state.meta.parishes, 'Pembroke')}</select>
-        <div id="err"></div><button class="btn coral" id="go" style="margin-top:1rem">Create profile</button>
+        <div id="err"></div><button class="btn coral block" id="go" style="margin-top:1rem">Create profile</button>
       </div>`;
     document.getElementById('go').onclick = async () => {
       try {
@@ -484,11 +559,12 @@
     const [pathPart, query] = raw.split('?');
     const parts = pathPart.split('/').filter(Boolean);
     const params = new URLSearchParams(query || '');
-    window.scrollTo(0, 0);
+    app.scrollTop = 0; app.classList.remove('full'); app.classList.remove('screen-fade'); void app.offsetWidth; app.classList.add('screen-fade');
+    closeSheet();
     try {
       if (parts[0] === 'work' || parts[0] === 'jobs' && !parts[1]) setMode('work');
       if (parts[0] === 'hire' || parts[0] === 'workers') setMode('hire');
-      renderHeader();
+      renderChrome(parts);
       if (!parts.length) pageWelcome();
       else if (parts[0] === 'jobs' && parts[1] === 'new') pageNewJob();
       else if (parts[0] === 'jobs' && parts[1]) await pageJob(parts[1]);

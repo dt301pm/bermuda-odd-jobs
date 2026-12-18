@@ -662,10 +662,12 @@
         <div id="social-note"></div>
         <div class="or"><span>or sign up with your email</span></div>
         ${ageFields({})}
+        <div id="role-block">
         <label>I want to...</label>
         <div class="segmented" role="radiogroup">
           <label><input type="radio" name="role" value="worker"${role === 'worker' ? ' checked' : ''}><span>Offer my services</span></label>
           <label id="get-help"><input type="radio" name="role" value="customer"${role === 'customer' ? ' checked' : ''}><span>Get help</span></label>
+        </div>
         </div>
         <div id="legal-block"${role === 'worker' ? '' : ' hidden'}>${legalField({})}</div>
         <label for="name">Your name</label><input id="name" maxlength="80" autocomplete="name">
@@ -697,8 +699,8 @@
     // Under-18s can only offer their services, so "Get help" goes away for them
     document.querySelectorAll('input[name="ageGroup"]').forEach((a) => a.addEventListener('change', () => {
       const young = under18();
-      document.getElementById('get-help').hidden = young;
-      document.getElementById('get-help').parentElement.classList.toggle('single', young);
+      // They can only offer their services, so the whole "I want to..." question goes
+      document.getElementById('role-block').hidden = young;
       const w = document.querySelector('input[name="role"][value="worker"]');
       if (young && !w.checked) { w.checked = true; w.dispatchEvent(new Event('change')); }
     }));

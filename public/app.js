@@ -495,19 +495,10 @@
     });
   }
 
-  // Personal, age, legal and business details. Used on sign-up and on the profile page.
-  function detailsFields(u, role) {
-    const worker = role === 'worker';
+  // Age question, with the parent or guardian panel for under-18s. Comes first on sign-up.
+  function ageFields(u) {
     const age = u.ageGroup || '';
-    const biz = u.business || 'none';
     return `
-      <label for="email">Email</label>
-      <input id="email" type="email" inputmode="email" autocomplete="email" value="${esc(u.email || '')}" placeholder="you@example.com" maxlength="120">
-      <label class="check"><input type="checkbox" id="emailCopies"${u.emailCopies !== false ? ' checked' : ''}>
-        <span>Also send copies of my messages to this email <span class="hint">(coming soon: the demo can’t send emails yet)</span></span></label>
-      <label for="phone">Contact phone <span class="hint">${worker ? 'only shown to people you are working with' : 'optional'}</span></label>
-      <input id="phone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(u.phone || '')}" placeholder="e.g. 441 555 1234" maxlength="40">
-
       <label>How old are you?</label>
       <div class="segmented" role="radiogroup">
         <label><input type="radio" name="ageGroup" value="adult"${age === 'adult' ? ' checked' : ''}><span>I’m 18 or over</span></label>
@@ -517,17 +508,30 @@
         <div class="guardian-note"><strong>👪 Your parent or guardian will see your messages</strong>
           Because you are under 18, a copy of every message you send, and every message sent to you, will also go to your parent or guardian’s email.
           <span class="hint">(Coming soon: the demo can’t send emails yet.)</span></div>
-        <p class="meta">We also need your date of birth and your parent or guardian’s details.</p>
-        <label for="dob">Date of birth</label><input id="dob" type="date" value="${esc(u.dob || '')}" max="${new Date().toISOString().slice(0, 10)}">
+        <label for="dob">Your date of birth</label><input id="dob" type="date" value="${esc(u.dob || '')}" max="${new Date().toISOString().slice(0, 10)}">
         <label for="guardianName">Parent or guardian’s name</label><input id="guardianName" value="${esc(u.guardianName || '')}" maxlength="80">
         <label for="guardianEmail">Parent or guardian’s email <span class="hint">message copies go here</span></label><input id="guardianEmail" type="email" inputmode="email" value="${esc(u.guardianEmail || '')}" maxlength="120">
-        <label for="guardianPhone">Parent or guardian’s phone <span class="hint">optional</span></label><input id="guardianPhone" type="tel" inputmode="tel" value="${esc(u.guardianPhone || '')}" maxlength="40">
+        <label for="guardianPhone">Parent or guardian’s phone</label><input id="guardianPhone" type="tel" inputmode="tel" value="${esc(u.guardianPhone || '')}" placeholder="e.g. 441 555 1234" maxlength="40">
+      </div>`;
+  }
+  function legalField(u) {
+    return `<label class="check legal"><input type="checkbox" id="rightToWork"${u.rightToWork ? ' checked' : ''}>
+        <span>I am legally allowed to work, or seek work, in Bermuda</span></label>`;
+  }
+  // Email, own phone (adults only) and business details
+  function contactFields(u, role) {
+    const worker = role === 'worker';
+    const biz = u.business || 'none';
+    return `
+      <label for="email">Email</label>
+      <input id="email" type="email" inputmode="email" autocomplete="email" value="${esc(u.email || '')}" placeholder="you@example.com" maxlength="120">
+      <label class="check"><input type="checkbox" id="emailCopies"${u.emailCopies !== false ? ' checked' : ''}>
+        <span>Also send copies of my messages to this email <span class="hint">(coming soon: the demo can’t send emails yet)</span></span></label>
+      <div id="own-phone"${u.ageGroup === 'under18' ? ' hidden' : ''}>
+        <label for="phone">Contact phone <span class="hint">${worker ? 'only shown to people you are working with' : 'optional'}</span></label>
+        <input id="phone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(u.phone || '')}" placeholder="e.g. 441 555 1234" maxlength="40">
       </div>
-
       ${worker ? `
-      <label class="check legal"><input type="checkbox" id="rightToWork"${u.rightToWork ? ' checked' : ''}>
-        <span>I am legally allowed to work, or seek work, in Bermuda</span></label>
-
       <label>Are you a business?</label>
       <select id="business">
         <option value="none"${biz === 'none' ? ' selected' : ''}>No, I work for myself as an individual</option>
@@ -538,9 +542,15 @@
         <label for="businessName" style="margin-top:0">Business name</label><input id="businessName" value="${esc(u.businessName || '')}" maxlength="120">
       </div>` : ''}`;
   }
+  // The profile page shows them in the same order as sign-up
+  const detailsFields = (u, role) => ageFields(u) + (role === 'worker' ? legalField(u) : '') + contactFields(u, role);
+  function under18() { const r = document.querySelector('input[name="ageGroup"]:checked'); return !!r && r.value === 'under18'; }
   function wireDetails(onChange) {
-    const u18 = document.getElementById('u18');
-    document.querySelectorAll('input[name="ageGroup"]').forEach((r) => r.addEventListener('change', () => { u18.hidden = r.value !== 'under18' || !r.checked; onChange && onChange(); }));
+    document.querySelectorAll('input[name="ageGroup"]').forEach((r) => r.onchange = () => {
+      document.getElementById('u18').hidden = !under18();
+      const op = document.getElementById('own-phone'); if (op) op.hidden = under18();
+      onChange && onChange();
+    });
     const biz = document.getElementById('business');
     if (biz) biz.addEventListener('change', () => { document.getElementById('biz').hidden = biz.value === 'none'; });
   }
@@ -548,9 +558,10 @@
     const v = (id) => (document.getElementById(id) ? document.getElementById(id).value : '');
     const c = (id) => !!(document.getElementById(id) && document.getElementById(id).checked);
     const age = document.querySelector('input[name="ageGroup"]:checked');
-    const out = { email: v('email'), phone: v('phone'), emailCopies: c('emailCopies'), ageGroup: age ? age.value : '',
+    const out = { email: v('email'), phone: under18() ? '' : v('phone'), emailCopies: c('emailCopies'), ageGroup: age ? age.value : '',
       dob: v('dob'), guardianName: v('guardianName'), guardianEmail: v('guardianEmail'), guardianPhone: v('guardianPhone') };
-    if (document.getElementById('rightToWork')) { out.rightToWork = c('rightToWork'); out.business = v('business'); out.businessName = v('businessName'); }
+    if (document.getElementById('rightToWork')) out.rightToWork = c('rightToWork');
+    if (document.getElementById('business')) { out.business = v('business'); out.businessName = v('businessName'); }
     return out;
   }
 
@@ -650,12 +661,14 @@
         <button class="btn social block" type="button" data-social="Apple">${SOCIAL.apple} Continue with Apple</button>
         <div id="social-note"></div>
         <div class="or"><span>or sign up with your email</span></div>
-        <label for="name">Your name</label><input id="name" maxlength="80" autocomplete="name">
+        ${ageFields({})}
         <label>I want to...</label>
         <div class="segmented" role="radiogroup">
           <label><input type="radio" name="role" value="worker"${role === 'worker' ? ' checked' : ''}><span>Offer my services</span></label>
           <label><input type="radio" name="role" value="customer"${role === 'customer' ? ' checked' : ''}><span>Get help</span></label>
         </div>
+        <div id="legal-block"${role === 'worker' ? '' : ' hidden'}>${legalField({})}</div>
+        <label for="name">Your name</label><input id="name" maxlength="80" autocomplete="name">
         <label for="parish">Parish</label><select id="parish">${options(state.meta.parishes, 'Pembroke')}</select>
         <div id="photo-block"${role === 'worker' ? '' : ' hidden'}>
           <label>Your photo <span class="hint">required, so customers can see who they are hiring</span></label>
@@ -663,7 +676,7 @@
             <label class="btn small coral" for="photo" id="photo-btn" style="margin:0">Add your photo</label>
             <input type="file" id="photo" accept="image/*" hidden></div>
         </div>
-        <div id="details">${detailsFields({}, role)}</div>
+        <div id="details">${contactFields({}, role)}</div>
         <div id="err"></div><button class="btn coral block" id="go" style="margin-top:1.25rem">Create profile</button>
       </div>`;
     const keep = () => readDetails();
@@ -683,8 +696,9 @@
     });
     // Switching between "offer my services" and "get help" shows the right questions, keeping what was typed
     document.querySelectorAll('input[name="role"]').forEach((r) => r.addEventListener('change', () => {
-      const d = keep(); document.getElementById('details').innerHTML = detailsFields(d, r.value); wireDetails();
+      const d = keep(); document.getElementById('details').innerHTML = contactFields(d, r.value); wireDetails();
       document.getElementById('photo-block').hidden = r.value !== 'worker';
+      document.getElementById('legal-block').hidden = r.value !== 'worker';
     }));
     document.getElementById('go').onclick = async () => {
       const r = document.querySelector('input[name="role"]:checked').value;

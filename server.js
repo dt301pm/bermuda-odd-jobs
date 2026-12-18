@@ -128,6 +128,7 @@ function signupProblem(body, role) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(body.dob || '')) return 'Please enter your date of birth';
     if (!str(body.guardianName)) return 'Please give your parent or guardian’s name';
     if (!EMAIL_RE.test(str(body.guardianEmail, 120))) return 'Please give your parent or guardian’s email address';
+    if (!str(body.guardianPhone)) return 'Please give your parent or guardian’s phone number';
   }
   if (role === 'worker' && !isPhoto(body.photo)) return 'Please add a photo of yourself, so customers can see who they are hiring';
   if (role === 'worker' && !body.rightToWork) return 'You need to confirm you are legally allowed to work or seek work in Bermuda';

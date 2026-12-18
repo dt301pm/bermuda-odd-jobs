@@ -1,0 +1,13 @@
+{
+  "name": "bermuda-odd-jobs",
+  "version": "0.1.0",
+  "description": "Demo of a Bermuda odd-jobs app: worker profiles, job posts, applications, messaging and reviews.",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "reset": "node server.js --reset",
+    "test": "node test/smoke.js"
+  },
+  "engines": { "node": ">=18" }
+}

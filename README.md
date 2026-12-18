@@ -21,7 +21,7 @@ You only need to do steps 1 and 2 once.
 
 1. **Install Node.js.** Go to <https://nodejs.org>, download the version marked **LTS**, and run the installer, clicking “Next” through the defaults.
 2. **Download this app.** On the GitHub page for this repository, click the green **Code** button, then **Download ZIP**. Open the downloaded ZIP, click **Extract all**, and pick somewhere easy like your Desktop.
-3. **Start it.** Open the extracted folder and double-click **`start.bat`**. A black window opens and your web browser should open at <http://localhost:3000>. If the browser doesn't open by itself, type that address in.
+3. **Start it.** Open the extracted folder and double-click **`start.bat`**. A black window opens and your web browser should open at <http://localhost:4300>. If the browser doesn't open by itself, type that address in.
 4. **Stop it.** Close the black window.
 
 If Windows shows a blue “Windows protected your PC” box when you double-click `start.bat`, click **More info**, then **Run anyway**. That appears because the file was downloaded from the internet.

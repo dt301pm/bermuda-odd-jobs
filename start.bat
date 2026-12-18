@@ -10,6 +10,6 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-start "" http://localhost:3000
+start "" http://localhost:4300
 node server.js
 pause

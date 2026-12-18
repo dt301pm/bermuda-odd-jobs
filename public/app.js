@@ -514,10 +514,14 @@
         <label><input type="radio" name="ageGroup" value="under18"${age === 'under18' ? ' checked' : ''}><span>I’m under 18</span></label>
       </div>
       <div id="u18" class="subpanel"${age === 'under18' ? '' : ' hidden'}>
-        <p class="meta" style="margin-top:0">Because you are under 18, we need your date of birth and a parent or guardian we can contact.</p>
+        <div class="guardian-note"><strong>👪 Your parent or guardian will see your messages</strong>
+          Because you are under 18, a copy of every message you send, and every message sent to you, will also go to your parent or guardian’s email.
+          <span class="hint">(Coming soon: the demo can’t send emails yet.)</span></div>
+        <p class="meta">We also need your date of birth and your parent or guardian’s details.</p>
         <label for="dob">Date of birth</label><input id="dob" type="date" value="${esc(u.dob || '')}" max="${new Date().toISOString().slice(0, 10)}">
         <label for="guardianName">Parent or guardian’s name</label><input id="guardianName" value="${esc(u.guardianName || '')}" maxlength="80">
-        <label for="guardianContact">Parent or guardian’s phone or email</label><input id="guardianContact" value="${esc(u.guardianContact || '')}" maxlength="120">
+        <label for="guardianEmail">Parent or guardian’s email <span class="hint">message copies go here</span></label><input id="guardianEmail" type="email" inputmode="email" value="${esc(u.guardianEmail || '')}" maxlength="120">
+        <label for="guardianPhone">Parent or guardian’s phone <span class="hint">optional</span></label><input id="guardianPhone" type="tel" inputmode="tel" value="${esc(u.guardianPhone || '')}" maxlength="40">
       </div>
 
       ${worker ? `
@@ -545,7 +549,7 @@
     const c = (id) => !!(document.getElementById(id) && document.getElementById(id).checked);
     const age = document.querySelector('input[name="ageGroup"]:checked');
     const out = { email: v('email'), phone: v('phone'), emailCopies: c('emailCopies'), ageGroup: age ? age.value : '',
-      dob: v('dob'), guardianName: v('guardianName'), guardianContact: v('guardianContact') };
+      dob: v('dob'), guardianName: v('guardianName'), guardianEmail: v('guardianEmail'), guardianPhone: v('guardianPhone') };
     if (document.getElementById('rightToWork')) { out.rightToWork = c('rightToWork'); out.business = v('business'); out.businessName = v('businessName'); }
     return out;
   }

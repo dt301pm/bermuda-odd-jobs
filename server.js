@@ -102,7 +102,7 @@ function publicUser(u) {
 function ownUser(u) {
   if (!u) return null;
   return { ...publicUser(u), email: u.email || '', phone: u.phone || '', ageGroup: u.ageGroup || '', dob: u.dob || '',
-    guardianName: u.guardianName || '', guardianContact: u.guardianContact || '', rightToWork: !!u.rightToWork,
+    guardianName: u.guardianName || '', guardianEmail: u.guardianEmail || '', guardianPhone: u.guardianPhone || '', rightToWork: !!u.rightToWork,
     business: u.business || 'none', businessName: u.businessName || '', emailCopies: u.emailCopies !== false };
 }
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -114,7 +114,8 @@ function applyDetails(u, body) {
   if (body.ageGroup === 'adult' || body.ageGroup === 'under18') u.ageGroup = body.ageGroup;
   if ('dob' in body) u.dob = /^\d{4}-\d{2}-\d{2}$/.test(body.dob || '') ? body.dob : '';
   if ('guardianName' in body) u.guardianName = str(body.guardianName, 80);
-  if ('guardianContact' in body) u.guardianContact = str(body.guardianContact, 120);
+  if ('guardianEmail' in body) u.guardianEmail = str(body.guardianEmail, 120);
+  if ('guardianPhone' in body) u.guardianPhone = str(body.guardianPhone, 40);
   if ('rightToWork' in body) u.rightToWork = !!body.rightToWork;
   if (['none', 'own', 'employee'].includes(body.business)) u.business = body.business;
   if ('businessName' in body) u.businessName = str(body.businessName, 120);
@@ -125,7 +126,8 @@ function signupProblem(body, role) {
   if (body.ageGroup !== 'adult' && body.ageGroup !== 'under18') return 'Please tell us if you are over or under 18';
   if (body.ageGroup === 'under18') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(body.dob || '')) return 'Please enter your date of birth';
-    if (!str(body.guardianName) || !str(body.guardianContact)) return 'Please give a parent or guardian’s name and phone or email';
+    if (!str(body.guardianName)) return 'Please give your parent or guardian’s name';
+    if (!EMAIL_RE.test(str(body.guardianEmail, 120))) return 'Please give your parent or guardian’s email address';
   }
   if (role === 'worker' && !isPhoto(body.photo)) return 'Please add a photo of yourself, so customers can see who they are hiring';
   if (role === 'worker' && !body.rightToWork) return 'You need to confirm you are legally allowed to work or seek work in Bermuda';

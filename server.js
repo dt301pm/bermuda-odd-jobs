@@ -28,6 +28,12 @@ function loadDb() {
     console.log('Loaded sample data.');
   } else {
     db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    // Give the sample people the newer profile details if they were saved before those existed.
+    const seedUsers = buildSeed().users;
+    for (const u of db.users) {
+      const s = seedUsers.find((x) => x.id === u.id && x.name === u.name);
+      if (s && !u.ageGroup) { u.ageGroup = s.ageGroup; u.rightToWork = s.rightToWork; u.email = u.email || s.email; u.emailCopies = true; }
+    }
   }
 }
 function saveDb() {
@@ -89,7 +95,39 @@ function publicUser(u) {
   const out = { id: u.id, role: u.role, name: u.name, parish: u.parish, headline: u.headline, categories: u.categories,
     bio: u.bio, background: u.background, qualifications: u.qualifications, photo: u.photo, joined: u.joined };
   if (u.role === 'worker') out.rating = ratingFor(u.id);
+  if (u.business && u.business !== 'none' && u.businessName) { out.business = u.business; out.businessName = u.businessName; }
   return out;
+}
+// Everything, including private details (email, phone, age, guardian). Only ever sent to the person themselves.
+function ownUser(u) {
+  if (!u) return null;
+  return { ...publicUser(u), email: u.email || '', phone: u.phone || '', ageGroup: u.ageGroup || '', dob: u.dob || '',
+    guardianName: u.guardianName || '', guardianContact: u.guardianContact || '', rightToWork: !!u.rightToWork,
+    business: u.business || 'none', businessName: u.businessName || '', emailCopies: u.emailCopies !== false };
+}
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Personal and legal details, shared by sign-up and the profile page.
+function applyDetails(u, body) {
+  if ('email' in body) u.email = str(body.email, 120);
+  if ('phone' in body) u.phone = str(body.phone, 40);
+  if (body.ageGroup === 'adult' || body.ageGroup === 'under18') u.ageGroup = body.ageGroup;
+  if ('dob' in body) u.dob = /^\d{4}-\d{2}-\d{2}$/.test(body.dob || '') ? body.dob : '';
+  if ('guardianName' in body) u.guardianName = str(body.guardianName, 80);
+  if ('guardianContact' in body) u.guardianContact = str(body.guardianContact, 120);
+  if ('rightToWork' in body) u.rightToWork = !!body.rightToWork;
+  if (['none', 'own', 'employee'].includes(body.business)) u.business = body.business;
+  if ('businessName' in body) u.businessName = str(body.businessName, 120);
+  if ('emailCopies' in body) u.emailCopies = !!body.emailCopies;
+}
+function signupProblem(body, role) {
+  if (!EMAIL_RE.test(str(body.email, 120))) return 'Please enter a valid email address';
+  if (body.ageGroup !== 'adult' && body.ageGroup !== 'under18') return 'Please tell us if you are over or under 18';
+  if (body.ageGroup === 'under18') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(body.dob || '')) return 'Please enter your date of birth';
+    if (!str(body.guardianName) || !str(body.guardianContact)) return 'Please give a parent or guardian’s name and phone or email';
+  }
+  if (role === 'worker' && !body.rightToWork) return 'You need to confirm you are legally allowed to work or seek work in Bermuda';
+  return '';
 }
 function jobView(j) {
   return { ...j, customer: publicUser(userById(j.customerId)),
@@ -105,12 +143,12 @@ async function api(req, res, url) {
 
   // --- Demo "log in as" ---
   if (parts[0] === 'meta' && method === 'GET') return send(res, 200, { parishes: PARISHES, categories: CATEGORIES });
-  if (parts[0] === 'me' && method === 'GET') return send(res, 200, { user: publicUser(me) });
+  if (parts[0] === 'me' && method === 'GET') return send(res, 200, { user: ownUser(me) });
   if (parts[0] === 'switch-user' && method === 'POST') {
     const u = userById(body.userId);
     if (!u) return fail(res, 404, 'User not found');
     res.setHeader('Set-Cookie', `demoUser=${encodeURIComponent(u.id)}; Path=/; HttpOnly; SameSite=Lax`);
-    return send(res, 200, { user: publicUser(u) });
+    return send(res, 200, { user: ownUser(u) });
   }
   if (parts[0] === 'logout' && method === 'POST') {
     res.setHeader('Set-Cookie', 'demoUser=; Path=/; Max-Age=0; SameSite=Lax');
@@ -120,11 +158,14 @@ async function api(req, res, url) {
     const name = str(body.name, 80);
     const role = body.role === 'worker' ? 'worker' : 'customer';
     if (!name) return fail(res, 400, 'Please enter your name');
+    const problem = signupProblem(body, role);
+    if (problem) return fail(res, 400, problem);
     const u = { id: newId('u'), role, name, parish: PARISHES.includes(body.parish) ? body.parish : 'Pembroke',
       headline: '', categories: [], bio: '', background: '', qualifications: [], photo: null, joined: now() };
+    applyDetails(u, body);
     db.users.push(u); saveDb();
     res.setHeader('Set-Cookie', `demoUser=${encodeURIComponent(u.id)}; Path=/; HttpOnly; SameSite=Lax`);
-    return send(res, 201, { user: publicUser(u) });
+    return send(res, 201, { user: ownUser(u) });
   }
 
   // --- People ---
@@ -154,8 +195,9 @@ async function api(req, res, url) {
     me.categories = Array.isArray(body.categories) ? body.categories.filter((c) => CATEGORIES.includes(c)) : me.categories;
     if (body.photo === null) me.photo = null;
     else if (typeof body.photo === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(body.photo)) me.photo = body.photo;
+    applyDetails(me, body);
     saveDb();
-    return send(res, 200, { user: publicUser(me) });
+    return send(res, 200, { user: ownUser(me) });
   }
 
   // --- Jobs ---

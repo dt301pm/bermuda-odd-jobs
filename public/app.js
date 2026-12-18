@@ -207,7 +207,7 @@
       <section class="welcome">
         <img class="logo" src="/logo.svg?v=cottage" alt="">
         <h1>Island Odd Jobs</h1>
-        <p class="sub">Local help and local work,<br>from St. George's to Sandys.</p>
+        <p class="sub">Local help and local work,<br>from St. George's to Dockyard.</p>
         <div class="cottages" aria-hidden="true"><div class="cottage c-pink"></div><div class="cottage c-yellow"></div><div class="cottage c-lilac"></div><div class="cottage c-blue"></div></div>
         <svg class="sand" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">
           <path d="M0 18 C70 0 140 34 210 16 S340 2 400 16 V40 H0z" fill="#f6c4c1"/>
@@ -278,6 +278,7 @@
           <div><h1>${esc(u.name)}</h1>
             <div class="meta">${esc(u.headline || (u.role === 'customer' ? 'Customer' : ''))}</div>
             <div style="margin:.4rem 0">${u.role === 'worker' ? ratingLine(u.rating) : ''}</div>
+            ${u.businessName ? `<div class="meta" style="margin-bottom:.4rem">🏢 ${u.business === 'employee' ? 'Works for ' : ''}<strong>${esc(u.businessName)}</strong>${u.business === 'own' ? ' · Registered Bermuda business' : ''}</div>` : ''}
             <div>${(u.categories || []).map((c) => `<span class="pill">${esc(c)}</span>`).join('')}<span class="pill blue">📍 ${esc(u.parish)}</span></div>
             ${isMe ? '<a class="btn small ghost" href="#/profile" style="margin-top:.5rem">Edit my profile</a>' : ''}
           </div>
@@ -490,63 +491,158 @@
     });
   }
 
+  // Personal, age, legal and business details. Used on sign-up and on the profile page.
+  function detailsFields(u, role) {
+    const worker = role === 'worker';
+    const age = u.ageGroup || '';
+    const biz = u.business || 'none';
+    return `
+      <label for="email">Email</label>
+      <input id="email" type="email" inputmode="email" autocomplete="email" value="${esc(u.email || '')}" placeholder="you@example.com" maxlength="120">
+      <label class="check"><input type="checkbox" id="emailCopies"${u.emailCopies !== false ? ' checked' : ''}>
+        <span>Also send copies of my messages to this email <span class="hint">(coming soon: the demo can’t send emails yet)</span></span></label>
+      <label for="phone">Contact phone <span class="hint">${worker ? 'only shown to people you are working with' : 'optional'}</span></label>
+      <input id="phone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(u.phone || '')}" placeholder="e.g. 441 555 1234" maxlength="40">
+
+      <label>How old are you?</label>
+      <div class="segmented" role="radiogroup">
+        <label><input type="radio" name="ageGroup" value="adult"${age === 'adult' ? ' checked' : ''}><span>I’m 18 or over</span></label>
+        <label><input type="radio" name="ageGroup" value="under18"${age === 'under18' ? ' checked' : ''}><span>I’m under 18</span></label>
+      </div>
+      <div id="u18" class="subpanel"${age === 'under18' ? '' : ' hidden'}>
+        <p class="meta" style="margin-top:0">Because you are under 18, we need your date of birth and a parent or guardian we can contact.</p>
+        <label for="dob">Date of birth</label><input id="dob" type="date" value="${esc(u.dob || '')}" max="${new Date().toISOString().slice(0, 10)}">
+        <label for="guardianName">Parent or guardian’s name</label><input id="guardianName" value="${esc(u.guardianName || '')}" maxlength="80">
+        <label for="guardianContact">Parent or guardian’s phone or email</label><input id="guardianContact" value="${esc(u.guardianContact || '')}" maxlength="120">
+      </div>
+
+      ${worker ? `
+      <label class="check legal"><input type="checkbox" id="rightToWork"${u.rightToWork ? ' checked' : ''}>
+        <span>I am legally allowed to work, or seek work, in Bermuda</span></label>
+
+      <label>Are you a business?</label>
+      <select id="business">
+        <option value="none"${biz === 'none' ? ' selected' : ''}>No, I work for myself as an individual</option>
+        <option value="own"${biz === 'own' ? ' selected' : ''}>Yes, I run a registered business in Bermuda</option>
+        <option value="employee"${biz === 'employee' ? ' selected' : ''}>I work for a business</option>
+      </select>
+      <div id="biz" class="subpanel"${biz === 'none' ? ' hidden' : ''}>
+        <label for="businessName" style="margin-top:0">Business name</label><input id="businessName" value="${esc(u.businessName || '')}" maxlength="120">
+      </div>` : ''}`;
+  }
+  function wireDetails(onChange) {
+    const u18 = document.getElementById('u18');
+    document.querySelectorAll('input[name="ageGroup"]').forEach((r) => r.addEventListener('change', () => { u18.hidden = r.value !== 'under18' || !r.checked; onChange && onChange(); }));
+    const biz = document.getElementById('business');
+    if (biz) biz.addEventListener('change', () => { document.getElementById('biz').hidden = biz.value === 'none'; });
+  }
+  function readDetails() {
+    const v = (id) => (document.getElementById(id) ? document.getElementById(id).value : '');
+    const c = (id) => !!(document.getElementById(id) && document.getElementById(id).checked);
+    const age = document.querySelector('input[name="ageGroup"]:checked');
+    const out = { email: v('email'), phone: v('phone'), emailCopies: c('emailCopies'), ageGroup: age ? age.value : '',
+      dob: v('dob'), guardianName: v('guardianName'), guardianContact: v('guardianContact') };
+    if (document.getElementById('rightToWork')) { out.rightToWork = c('rightToWork'); out.business = v('business'); out.businessName = v('businessName'); }
+    return out;
+  }
+
   function pageProfile() {
     const block = needUser(); if (block) { app.innerHTML = block; return; }
     const me = state.me; let photo = me.photo; const worker = me.role === 'worker';
     app.innerHTML = `
-      <div class="card" style="max-width:760px;margin:0 auto">
-        <h1>My profile</h1>
-        <div class="person" style="margin:1rem 0"><span id="ph">${avatar(me, 96)}</span>
-          <div><label for="photo" style="margin-top:0">Profile photo</label><input type="file" id="photo" accept="image/*">
-          <button class="btn small ghost" id="rm-photo" style="margin-top:.4rem">Remove photo</button></div></div>
-        <div class="row">
-          <div><label for="name">Name</label><input id="name" value="${esc(me.name)}" maxlength="80"></div>
-          <div><label for="parish">Parish</label><select id="parish">${options(state.meta.parishes, me.parish)}</select></div>
+      <div class="save-status" id="save-status" aria-live="polite">Changes save automatically</div>
+      <div class="card">
+        <div class="profile-head">
+          <span id="ph">${avatar(me, 96)}</span>
+          <label class="btn small ghost" for="photo" style="margin:0">Change photo</label>
+          <input type="file" id="photo" accept="image/*" hidden>
+          <button class="btn small light" id="rm-photo" type="button"${photo ? '' : ' hidden'}>Remove photo</button>
         </div>
+        <label for="name">Name</label><input id="name" value="${esc(me.name)}" maxlength="80">
+        <label for="parish">Parish</label><select id="parish">${options(state.meta.parishes, me.parish)}</select>
         ${worker ? `<label for="headline">Headline <span class="hint">one line, e.g. “Babysitter & after-school help”</span></label>
-          <input id="headline" value="${esc(me.headline)}" maxlength="120">
-          <label>What work do you offer?</label>
-          <div>${state.meta.categories.map((c) => `<label style="display:inline-flex;gap:.3rem;font-weight:400;margin:.2rem .8rem .2rem 0">
-            <input type="checkbox" value="${esc(c)}" class="cat" style="width:auto"${me.categories.includes(c) ? ' checked' : ''}>${esc(c)}</label>`).join('')}</div>` : ''}
-        <label for="bio">About me</label><textarea id="bio">${esc(me.bio)}</textarea>
+          <input id="headline" value="${esc(me.headline)}" maxlength="120">` : ''}
+      </div>
+      ${worker ? `<div class="card"><h2>What work do you offer?</h2>
+        <div class="chips">${state.meta.categories.map((c) => `<label class="chip"><input type="checkbox" value="${esc(c)}" class="cat"${me.categories.includes(c) ? ' checked' : ''}><span>${esc(c)}</span></label>`).join('')}</div></div>` : ''}
+      <div class="card">
+        <label for="bio" style="margin-top:0">About me</label><textarea id="bio">${esc(me.bio)}</textarea>
         ${worker ? `<label for="bg">Background and experience</label><textarea id="bg">${esc(me.background)}</textarea>
           <label for="q">Qualifications <span class="hint">one per line</span></label><textarea id="q">${esc((me.qualifications || []).join('\n'))}</textarea>` : ''}
-        <div id="err"></div>
-        <button class="btn block" id="save" style="margin-top:1rem">Save profile</button>
-        <a class="btn ghost block" href="#/people/${esc(me.id)}">View my public profile</a>
-      </div>`;
+      </div>
+      <div class="card"><h2>Your details</h2><p class="meta" style="margin-top:0">Only you can see these${worker ? ", apart from your business name" : ""}.</p>${detailsFields(me, me.role)}</div>
+      <div id="err"></div>
+      <a class="btn block" href="#/people/${esc(me.id)}" style="margin-top:1rem">View my public profile</a>`;
+
+    const status = document.getElementById('save-status');
+    const v = (id) => (document.getElementById(id) ? document.getElementById(id).value : '');
+    let timer = null; let pending = null;
+    // Read the form now, while it is still on screen
+    function collect() {
+      const body = { name: v('name'), parish: v('parish'), bio: v('bio'), photo, headline: v('headline'), background: v('bg'), ...readDetails() };
+      if (worker) { body.categories = [...document.querySelectorAll('.cat:checked')].map((x) => x.value); body.qualifications = v('q').split('\n'); }
+      return body;
+    }
+    function save() {
+      clearTimeout(timer); timer = null;
+      const body = pending || collect(); pending = null;
+      status.textContent = 'Saving…'; status.className = 'save-status';
+      return api('/profile', { method: 'PUT', body }).then(async (r) => {
+        state.me = r.user; await loadPeople();
+        status.textContent = '✓ Saved'; status.className = 'save-status ok';
+        const er = document.getElementById('err'); if (er) er.innerHTML = '';
+        const btn = document.getElementById('me-btn'); if (btn) btn.innerHTML = avatar(state.me, 34);
+      }).catch((e) => { status.textContent = 'Not saved'; status.className = 'save-status bad'; const er = document.getElementById('err'); if (er) er.innerHTML = errorBox(e.message); });
+    }
+    const soon = () => { pending = collect(); status.textContent = 'Saving…'; status.className = 'save-status'; clearTimeout(timer); timer = setTimeout(save, 700); };
+    app.querySelectorAll('input:not([type=file]), textarea, select').forEach((el) => {
+      el.addEventListener(el.type === 'checkbox' || el.type === 'radio' || el.tagName === 'SELECT' || el.type === 'date' ? 'change' : 'input', soon);
+    });
+    wireDetails();
+    // Save straight away if they leave the page with changes waiting
+    window.addEventListener('hashchange', () => { if (timer) save(); }, { once: true });
+
     document.getElementById('photo').onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
-      try { photo = await resizeImage(f); document.getElementById('ph').innerHTML = avatar({ ...me, photo }, 96); }
-      catch (err) { document.getElementById('err').innerHTML = errorBox(err.message); }
-    };
-    document.getElementById('rm-photo').onclick = () => { photo = null; document.getElementById('ph').innerHTML = avatar({ ...me, photo: null }, 96); };
-    document.getElementById('save').onclick = async () => {
-      const v = (id) => (document.getElementById(id) ? document.getElementById(id).value : '');
       try {
-        const body = { name: v('name'), parish: v('parish'), bio: v('bio'), photo, headline: v('headline'), background: v('bg') };
-        if (worker) { body.categories = [...document.querySelectorAll('.cat:checked')].map((x) => x.value); body.qualifications = v('q').split('\n'); }
-        state.me = (await api('/profile', { method: 'PUT', body })).user;
-        await loadPeople(); location.hash = '#/people/' + state.me.id;
-      } catch (e) { document.getElementById('err').innerHTML = errorBox(e.message); }
+        photo = await resizeImage(f);
+        document.getElementById('ph').innerHTML = avatar({ ...me, photo }, 96);
+        document.getElementById('rm-photo').hidden = false;
+        pending = null; save();
+      } catch (err) { document.getElementById('err').innerHTML = errorBox(err.message); }
+    };
+    document.getElementById('rm-photo').onclick = () => {
+      photo = null; document.getElementById('ph').innerHTML = avatar({ ...me, photo: null }, 96);
+      document.getElementById('rm-photo').hidden = true; pending = null; save();
     };
   }
 
   function pageJoin(params) {
     const role = params.get('role') === 'worker' ? 'worker' : 'customer';
     app.innerHTML = `
-      <div class="card" style="max-width:560px;margin:0 auto">
+      <div class="card">
         <h1>${role === 'worker' ? 'Make your profile' : 'Get started'}</h1>
-        <p class="meta">Demo only: this just creates a sample profile, no password needed.</p>
-        <label for="name">Your name</label><input id="name" maxlength="80">
-        <label for="role">I want to...</label>
-        <select id="role"><option value="customer"${role === 'customer' ? ' selected' : ''}>Get help (post jobs)</option><option value="worker"${role === 'worker' ? ' selected' : ''}>Offer my services (apply for jobs)</option></select>
+        <p class="meta">Demo only: no password needed.</p>
+        <label for="name">Your name</label><input id="name" maxlength="80" autocomplete="name">
+        <label>I want to...</label>
+        <div class="segmented" role="radiogroup">
+          <label><input type="radio" name="role" value="worker"${role === 'worker' ? ' checked' : ''}><span>Offer my services</span></label>
+          <label><input type="radio" name="role" value="customer"${role === 'customer' ? ' checked' : ''}><span>Get help</span></label>
+        </div>
         <label for="parish">Parish</label><select id="parish">${options(state.meta.parishes, 'Pembroke')}</select>
-        <div id="err"></div><button class="btn coral block" id="go" style="margin-top:1rem">Create profile</button>
+        <div id="details">${detailsFields({}, role)}</div>
+        <div id="err"></div><button class="btn coral block" id="go" style="margin-top:1.25rem">Create profile</button>
       </div>`;
+    const keep = () => readDetails();
+    wireDetails();
+    // Switching between "offer my services" and "get help" shows the right questions, keeping what was typed
+    document.querySelectorAll('input[name="role"]').forEach((r) => r.addEventListener('change', () => {
+      const d = keep(); document.getElementById('details').innerHTML = detailsFields(d, r.value); wireDetails();
+    }));
     document.getElementById('go').onclick = async () => {
+      const r = document.querySelector('input[name="role"]:checked').value;
       try {
-        state.me = (await api('/signup', { method: 'POST', body: { name: document.getElementById('name').value, role: document.getElementById('role').value, parish: document.getElementById('parish').value } })).user;
+        state.me = (await api('/signup', { method: 'POST', body: { name: document.getElementById('name').value, role: r, parish: document.getElementById('parish').value, ...readDetails() } })).user;
         setMode(state.me.role === 'worker' ? 'work' : 'hire');
         await loadPeople(); location.hash = state.me.role === 'worker' ? '#/profile' : '#/jobs/new';
       } catch (e) { document.getElementById('err').innerHTML = errorBox(e.message); }

@@ -223,3 +223,35 @@ ul.quals { padding-left: 1.2rem; margin: .25rem 0; }
 .cta-panel p { margin: .2rem 0 .85rem; opacity: .95; font-size: .92rem; }
 .cta-panel .btn { background: #fff; color: var(--ocean-dark); width: 100%; }
 .page-title { font-size: 1.35rem; margin: .25rem .1rem .75rem; }
+
+/* ---------- Form extras: tick boxes, either/or buttons, sub-panels, chips ---------- */
+label.check { display: flex; gap: .65rem; align-items: flex-start; font-weight: 500; margin: .8rem 0 .2rem; cursor: pointer; }
+label.check input { width: 22px; height: 22px; min-height: 0; flex-shrink: 0; margin: .1rem 0 0; accent-color: var(--ocean); }
+label.check.legal { background: var(--lagoon); border-radius: 12px; padding: .75rem .85rem; margin-top: 1rem; }
+.segmented { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.segmented label { margin: 0; }
+.segmented input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }
+.segmented span { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 48px; padding: .5rem;
+  border: 1.5px solid var(--line); border-radius: 12px; background: #f9fcfc; font-weight: 600; cursor: pointer; }
+.segmented input:checked + span { border-color: var(--ocean); background: var(--lagoon); color: var(--ocean-dark); box-shadow: 0 0 0 1px var(--ocean); }
+.segmented input:focus-visible + span { box-shadow: 0 0 0 3px rgba(14,143,156,.3); }
+.subpanel { margin-top: .75rem; padding: .85rem; border-radius: 12px; background: #fff8ec; border: 1px solid #f6e2b8; }
+.subpanel[hidden] { display: none; }
+.chips { display: flex; flex-wrap: wrap; gap: .45rem; }
+.chip { margin: 0; }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }
+.chip span { display: inline-block; padding: .5rem .9rem; border-radius: 999px; border: 1.5px solid var(--line); background: #fff; font-weight: 600; font-size: .9rem; cursor: pointer; }
+.chip input:checked + span { background: var(--ocean); border-color: var(--ocean); color: #fff; }
+.save-status { position: sticky; top: -1rem; z-index: 2; margin: -1rem -1rem .75rem; padding: .45rem 1rem; text-align: center; font-size: .82rem;
+  font-weight: 600; color: var(--muted); background: rgba(243,247,248,.95); }
+.save-status.ok { color: var(--shutter); }
+.save-status.bad { color: #9b2c20; }
+
+/* Start screen: cottages sit at slightly different heights, like houses up a hillside */
+.welcome .cottages { gap: 8px; height: 82px; }
+.welcome .cottage:nth-child(1) { transform: translateY(-4px); }
+.welcome .cottage:nth-child(2) { transform: translateY(-16px) scale(.92); }
+.welcome .cottage:nth-child(3) { transform: translateY(2px); }
+.welcome .cottage:nth-child(4) { transform: translateY(-10px) scale(.88); }
+
+[hidden] { display: none !important; }

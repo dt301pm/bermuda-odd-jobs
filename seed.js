@@ -192,6 +192,11 @@ function buildSeed() {
     { id: 'r3', workerId: 'u4', customerId: 'c1', jobId: 'j9', rating: 5, text: 'Devon cleared the whole yard in one morning. Highly recommend.', createdAt: stamp(29) },
   ];
 
+  // Sample people are all adults, and the workers have confirmed they may work in Bermuda.
+  users.forEach((u) => {
+    u.ageGroup = 'adult'; u.rightToWork = u.role === 'worker'; u.emailCopies = true;
+    u.email = u.name.toLowerCase().replace(/[^a-z]+/g, '.') + '@example.com';
+  });
   return { users, jobs, applications, messages, reviews, nextId: 100 };
 }
 

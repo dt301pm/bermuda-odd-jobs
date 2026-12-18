@@ -295,10 +295,10 @@ function serveStatic(req, res, url) {
     if (err) {
       // Unknown paths fall back to the app page
       return fs.readFile(path.join(PUBLIC_DIR, 'index.html'), (e2, html) => {
-        res.writeHead(e2 ? 404 : 200, { 'Content-Type': TYPES['.html'] }); res.end(html || 'Not found');
+        res.writeHead(e2 ? 404 : 200, { 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-cache' }); res.end(html || 'Not found');
       });
     }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(data);
   });
 }

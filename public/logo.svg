@@ -1,24 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Island Odd Jobs: a pink Bermuda moongate on its step, with sky, sun and sea showing through -->
-  <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#8fdbe3"/>
-      <stop offset="1" stop-color="#dcf6f8"/>
-    </linearGradient>
-    <clipPath id="inside"><circle cx="32" cy="28" r="17"/></clipPath>
-  </defs>
-  <!-- view through the gate -->
-  <g clip-path="url(#inside)">
-    <rect x="14" y="10" width="36" height="36" fill="url(#sky)"/>
-    <circle cx="36" cy="23" r="5" fill="#f5b942"/>
-    <path d="M14 33c6-1.6 12 1.2 18 0s12-1.6 18 0v14H14z" fill="#18a7b5"/>
-    <path d="M14 38c6-1.2 12 1 18 0s12-1.2 18 0v9H14z" fill="#0e8f9c"/>
-  </g>
-  <!-- thick pink ring -->
-  <circle cx="32" cy="28" r="20.5" fill="none" stroke="#f39aa8" stroke-width="7"/>
-  <circle cx="32" cy="28" r="17" fill="none" stroke="#e07f90" stroke-width="1"/>
-  <!-- step / base -->
-  <path d="M19 48.5h26l1.5 4h-29z" fill="#f39aa8"/>
-  <rect x="11" y="52" width="42" height="7" rx="2.5" fill="#f39aa8"/>
-  <rect x="11" y="56.5" width="42" height="2.5" rx="1.2" fill="#e07f90"/>
+  <!-- Island Odd Jobs: a pink Bermuda cottage with a white stepped roof and green shutters, by the sea -->
+  <rect width="64" height="64" rx="14" fill="#0e8f9c"/>
+  <path d="M32 9 L53 28 H11 Z" fill="#fff"/>
+  <path d="M18 22.5h28M15 25.5h34M21 19.5h22" stroke="#d7e6e8" stroke-width="1.2"/>
+  <rect x="15" y="28" width="34" height="23" fill="#f39aa8"/>
+  <rect x="28" y="36" width="8" height="15" rx="1" fill="#fff"/>
+  <rect x="18.5" y="33" width="6" height="7" fill="#ffe7a3"/>
+  <rect x="16.5" y="33" width="2" height="7" fill="#2f8f6b"/>
+  <rect x="24.5" y="33" width="2" height="7" fill="#2f8f6b"/>
+  <rect x="39.5" y="33" width="6" height="7" fill="#ffe7a3"/>
+  <rect x="37.5" y="33" width="2" height="7" fill="#2f8f6b"/>
+  <rect x="45.5" y="33" width="2" height="7" fill="#2f8f6b"/>
+  <path d="M8 55c6-2 12 2 18 0s12-2 18 0 12 2 12 0" stroke="#bfeff3" stroke-width="2.4" fill="none" stroke-linecap="round"/>
 </svg>

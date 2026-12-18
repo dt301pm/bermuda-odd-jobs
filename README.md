@@ -1,4 +1,4 @@
-# Bermuda Odd Jobs (demo)
+# Island Odd Jobs (demo)
 
 A first working demo of an odd-jobs app for Bermuda. People offering help (babysitters, gardeners, handymen, tutors and so on) have profiles. Customers post jobs. Workers apply with a short message, the customer replies in the app, picks someone, and leaves a review afterwards. There are no payments in the app.
 

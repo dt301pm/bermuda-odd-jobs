@@ -1,4 +1,4 @@
-// Bermuda Odd Jobs — browser side. Plain JavaScript, no frameworks.
+// Island Odd Jobs — browser side. Plain JavaScript, no frameworks.
 (function () {
   'use strict';
 
@@ -101,7 +101,7 @@
     if (p0 === 'my-applications') return { title: 'My applications' };
     if (p0 === 'profile') return { title: 'Edit profile' };
     if (p0 === 'join') return { title: 'Sign up', back: home };
-    return { title: 'Bermuda Odd Jobs', back: home };
+    return { title: 'Island Odd Jobs', back: home };
   }
 
   function renderChrome(parts) {
@@ -110,7 +110,7 @@
     const bar = document.getElementById('appbar');
     const backBtn = info.back ? `<a class="icon-btn" id="back-btn" href="${info.back === 'history' ? '#' : info.back}" aria-label="Back">${ICON.back}</a>` : '';
     const left = info.brand
-      ? `<a href="#/" class="brand" style="text-decoration:none;color:inherit"><img src="/logo.svg" alt="" width="32" height="32"><span>Bermuda <strong>Odd Jobs</strong></span></a>`
+      ? `<a href="#/" class="brand" style="text-decoration:none;color:inherit"><img src="/logo.svg" alt="" width="32" height="32"><span>Island <strong>Odd Jobs</strong></span></a>`
       : `${backBtn}<div class="title">${esc(info.title)}</div>`;
     const right = `<button class="icon-btn me-btn" id="me-btn" aria-label="Account and switch person">${me ? avatar(me, 34) : ICON.user}</button>`;
     bar.innerHTML = left + right;
@@ -206,7 +206,7 @@
     app.innerHTML = `
       <section class="welcome">
         <img class="logo" src="/logo.svg" alt="">
-        <h1>Bermuda Odd Jobs</h1>
+        <h1>Island Odd Jobs</h1>
         <p class="sub">Local help and local work,<br>from St. George's to Sandys.</p>
         <div class="cottages" aria-hidden="true"><div class="cottage c-pink"></div><div class="cottage c-yellow"></div><div class="cottage c-lilac"></div><div class="cottage c-blue"></div></div>
         <svg class="sand" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true">

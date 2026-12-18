@@ -1,4 +1,4 @@
-// Bermuda Odd Jobs — demo server.
+// Island Odd Jobs — demo server.
 // Uses only what comes with Node.js (no extra downloads needed).
 // Data is saved to data/db.json. Delete that file (or run `npm run reset`)
 // to go back to the sample data.
@@ -322,7 +322,7 @@ loadDb();
 if (require.main === module) {
   createServer().listen(PORT, '127.0.0.1', () => {
     console.log('');
-    console.log('  Bermuda Odd Jobs demo is running.');
+    console.log('  Island Odd Jobs demo is running.');
     console.log(`  Open this in your web browser:  http://localhost:${PORT}`);
     console.log('  To stop it, close this window (or press Ctrl + C).');
     console.log('');

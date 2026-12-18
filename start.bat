@@ -1,5 +1,5 @@
 @echo off
-title Bermuda Odd Jobs (demo)
+title Island Odd Jobs (demo)
 cd /d "%~dp0"
 where node >nul 2>nul
 if errorlevel 1 (
